@@ -1,0 +1,117 @@
+from django.urls import path
+from rest_framework.routers import DefaultRouter
+
+from .auth_views import (
+    sesion,
+    iniciar_sesion,
+    cerrar_sesion,
+    registrar_usuario,
+)
+from .views import (
+    ClienteViewSet,
+    ServicioViewSet,
+    MecanicoViewSet,
+    VehiculoViewSet,
+    ProveedorViewSet,
+    CategoriaRefaccionViewSet,
+    RefaccionViewSet,
+    OrdenTrabajoViewSet,
+    DetalleOrdenViewSet,
+    RefaccionOrdenViewSet,
+    PagoViewSet,
+    CompraViewSet,
+    DetalleCompraViewSet,
+    CitaViewSet,
+    DiagnosticoViewSet,
+)
+
+
+router = DefaultRouter()
+
+router.register(
+    "clientes",
+    ClienteViewSet,
+    basename="cliente",
+)
+router.register(
+    "servicios",
+    ServicioViewSet,
+    basename="servicio",
+)
+router.register(
+    "mecanicos",
+    MecanicoViewSet,
+    basename="mecanico",
+)
+router.register(
+    "vehiculos",
+    VehiculoViewSet,
+    basename="vehiculo",
+)
+router.register(
+    "proveedores",
+    ProveedorViewSet,
+    basename="proveedor",
+)
+router.register(
+    "categoriasrefacciones",
+    CategoriaRefaccionViewSet,
+    basename="categoria-refaccion",
+)
+router.register(
+    "refacciones",
+    RefaccionViewSet,
+    basename="refaccion",
+)
+router.register(
+    "ordenestrabajo",
+    OrdenTrabajoViewSet,
+    basename="orden-trabajo",
+)
+router.register(
+    "detalleorden",
+    DetalleOrdenViewSet,
+    basename="detalle-orden",
+)
+router.register(
+    "refaccionesorden",
+    RefaccionOrdenViewSet,
+    basename="refaccion-orden",
+)
+
+router.register(
+    "pagos",
+    PagoViewSet,
+    basename="pago",
+)
+
+router.register(
+    "compras",
+    CompraViewSet,
+    basename="compra",
+)
+
+router.register(
+    "detallecompra",
+    DetalleCompraViewSet,
+    basename="detalle-compra",
+)
+
+router.register(
+    "citas",
+    CitaViewSet,
+    basename="cita",
+)
+
+router.register(
+    "diagnosticos",
+    DiagnosticoViewSet,
+    basename="diagnostico",
+)
+
+urlpatterns = [
+    path("auth/sesion/", sesion, name="sesion"),
+    path("auth/login/", iniciar_sesion, name="login"),
+    path("auth/logout/", cerrar_sesion, name="logout"),
+    path("auth/registro/", registrar_usuario, name="registro"),
+] + router.urls

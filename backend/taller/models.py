@@ -1,0 +1,185 @@
+# This is an auto-generated Django model module.
+# You'll have to do the following manually to clean this up:
+#   * Rearrange models' order
+#   * Make sure each model has one field with primary_key=True
+#   * Make sure each ForeignKey and OneToOneField has `on_delete` set to the desired behavior
+#   * Remove `managed = False` lines if you wish to allow Django to create, modify, and delete the table
+# Feel free to rename the models, but don't rename db_table values or field names.
+from django.db import models
+
+
+class Categoriasrefacciones(models.Model):
+    id_categoria = models.AutoField(primary_key=True)
+    nombre = models.CharField(unique=True, max_length=80)
+
+    class Meta:
+        managed = False
+        db_table = 'categoriasrefacciones'
+
+
+class Citas(models.Model):
+    id_cita = models.AutoField(primary_key=True)
+    id_vehiculo = models.ForeignKey('Vehiculos', models.PROTECT, db_column='id_vehiculo')
+    fecha = models.DateField()
+    horario = models.CharField(max_length=5)
+    motivo = models.CharField(max_length=200)
+    estado = models.CharField(max_length=20)
+
+    class Meta:
+        managed = False
+        db_table = 'citas'
+
+
+class Clientes(models.Model):
+    id_cliente = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=100)
+    telefono = models.CharField(max_length=20)
+    correo = models.CharField(max_length=120, blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'clientes'
+
+
+class Compras(models.Model):
+    id_compra = models.AutoField(primary_key=True)
+    id_proveedor = models.ForeignKey('Proveedores', models.PROTECT, db_column='id_proveedor')
+    fecha = models.DateField()
+    referencia = models.CharField(max_length=80)
+
+    class Meta:
+        managed = False
+        db_table = 'compras'
+
+
+class Detallecompra(models.Model):
+    id_detalle_compra = models.AutoField(primary_key=True)
+    id_compra = models.ForeignKey(Compras, models.PROTECT, db_column='id_compra')
+    id_refaccion = models.ForeignKey('Refacciones', models.PROTECT, db_column='id_refaccion')
+    cantidad = models.IntegerField()
+    costo_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = 'detallecompra'
+        unique_together = (('id_compra', 'id_refaccion'),)
+
+
+class Detalleorden(models.Model):
+    id_detalle = models.AutoField(primary_key=True)
+    id_orden = models.ForeignKey('Ordenestrabajo', models.PROTECT, db_column='id_orden')
+    id_servicio = models.ForeignKey('Servicios', models.PROTECT, db_column='id_servicio')
+    cantidad = models.IntegerField()
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = 'detalleorden'
+        unique_together = (('id_orden', 'id_servicio'),)
+
+
+class Diagnosticos(models.Model):
+    id_diagnostico = models.AutoField(primary_key=True)
+    id_orden = models.ForeignKey('Ordenestrabajo', models.PROTECT, db_column='id_orden')
+    fecha = models.DateField()
+    descripcion = models.CharField(max_length=200)
+
+    class Meta:
+        managed = False
+        db_table = 'diagnosticos'
+
+
+class Mecanicos(models.Model):
+    id_mecanico = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=100)
+    especialidad = models.CharField(max_length=80)
+    telefono = models.CharField(max_length=20)
+
+    class Meta:
+        managed = False
+        db_table = 'mecanicos'
+
+
+class Ordenestrabajo(models.Model):
+    id_orden = models.AutoField(primary_key=True)
+    id_vehiculo = models.ForeignKey('Vehiculos', models.PROTECT, db_column='id_vehiculo')
+    id_mecanico = models.ForeignKey(Mecanicos, models.PROTECT, db_column='id_mecanico')
+    fecha = models.DateField()
+    motivo = models.CharField(max_length=200)
+    estado = models.CharField(max_length=20)
+
+    class Meta:
+        managed = False
+        db_table = 'ordenestrabajo'
+
+
+class Pagos(models.Model):
+    id_pago = models.AutoField(primary_key=True)
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column='id_orden')
+    fecha = models.DateField()
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    metodo = models.CharField(max_length=20)
+
+    class Meta:
+        managed = False
+        db_table = 'pagos'
+
+
+class Proveedores(models.Model):
+    id_proveedor = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=100)
+    telefono = models.CharField(max_length=20)
+    rfc = models.CharField(unique=True, max_length=13)
+
+    class Meta:
+        managed = False
+        db_table = 'proveedores'
+
+
+class Refacciones(models.Model):
+    id_refaccion = models.AutoField(primary_key=True)
+    id_categoria = models.ForeignKey(Categoriasrefacciones, models.PROTECT, db_column='id_categoria')
+    nombre = models.CharField(max_length=100)
+    codigo = models.CharField(unique=True, max_length=30)
+    precio_venta = models.DecimalField(max_digits=10, decimal_places=2)
+    stock_minimo = models.IntegerField()
+
+    class Meta:
+        managed = False
+        db_table = 'refacciones'
+
+
+class Refaccionesorden(models.Model):
+    id_refaccion_orden = models.AutoField(primary_key=True)
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column='id_orden')
+    id_refaccion = models.ForeignKey(Refacciones, models.PROTECT, db_column='id_refaccion')
+    cantidad = models.IntegerField()
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = 'refaccionesorden'
+        unique_together = (('id_orden', 'id_refaccion'),)
+
+
+class Servicios(models.Model):
+    id_servicio = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=100)
+    costo_base = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = 'servicios'
+
+
+class Vehiculos(models.Model):
+    id_vehiculo = models.AutoField(primary_key=True)
+    id_cliente = models.ForeignKey(Clientes, models.PROTECT, db_column='id_cliente')
+    placas = models.CharField(unique=True, max_length=15)
+    marca = models.CharField(max_length=50)
+    modelo = models.CharField(max_length=50)
+    anio = models.IntegerField()
+
+    class Meta:
+        managed = False
+        db_table = 'vehiculos'

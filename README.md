@@ -1,0 +1,120 @@
+# Gestión de taller mecánico
+
+Aplicación existente con React/Vite, Django/DRF y PostgreSQL. Esta preparación
+agrega respaldo, configuración de pruebas y documentación; no cambia funciones
+del taller ni migra la base original.
+
+## Estructura
+
+- `backend/config/`: configuración, rutas y puntos de entrada Django.
+- `backend/taller/`: modelos, serializadores, API, autenticación e inventario.
+- `frontend/src/`: módulos React; `App.jsx` administra navegación y sesión.
+- `database/schema.sql`: esquema exportado de PostgreSQL, sin datos ni propietarios.
+- `scripts/`: preparación y verificación de una copia de pruebas.
+- `docs/`: procedimiento de recuperación e informe de la restauración realizada.
+
+## Dependencias observadas
+
+El entorno existente usa Python 3.12.3 y PostgreSQL 16.15. Las dependencias
+necesarias están fijadas en `backend/requirements.txt`, incluidas las transitivas
+instaladas en Linux. Se registraron desde metadatos locales, sin consultar ni
+instalar paquetes. `django-cors-headers==4.9.0` también está instalado, pero no se
+importa ni está habilitado en la configuración actual; no es necesario para el
+proxy Vite utilizado aquí y no se añadió a los requisitos de ejecución.
+
+El frontend tiene `package-lock.json`. Se observaron Node 24.22.1 y npm 11.19.1;
+Vite y su plugin React declaran Node `^20.19.0 || >=22.12.0`.
+
+Solo en una instalación nueva, después de revisar el entorno y disponer de
+acceso al registro de paquetes, se pueden preparar las dependencias con:
+
+```bash
+cd backend
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+```bash
+cd frontend
+npm ci
+```
+
+Estos comandos de instalación no se ejecutaron durante la preparación. No se
+debe recrear el entorno virtual existente para seguir usando esta copia.
+
+## Configuración local conservada
+
+`backend/.env` y `backend/config/settings.py` se conservaron sin cambios y están
+excluidos de Git. El segundo contiene una clave local fija; se versiona en su
+lugar `backend/config/settings.example.py`, que exige `DJANGO_SECRET_KEY` desde
+el entorno. No se debe publicar la configuración local original.
+
+En otro checkout, cuando aún no existan los archivos locales, copiar
+`backend/.env.example` a `backend/.env` y
+`backend/config/settings.example.py` a `backend/config/settings.py`. Completar
+las credenciales y una clave Django aleatoria directamente en el archivo local
+o gestor de secretos; nunca incorporarlas a Git ni escribirlas en comandos que
+queden en el historial. No copiar sobre archivos existentes.
+
+La configuración usa `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` y `DB_PORT`.
+La plantilla nueva también requiere `DJANGO_SECRET_KEY`. El archivo `.env`
+existente sigue funcionando con la configuración local conservada.
+
+## Iniciar con la base de pruebas restaurada
+
+La selección local está en `backend/.env.pruebas`, con permisos `0600` y excluida
+de Git. Contiene únicamente `DB_TEST_NAME`; no sustituye `backend/.env`.
+`config.settings_test` copia la configuración original en memoria, conserva la
+conexión al mismo servidor y cambia únicamente el nombre de la base. Exige el
+prefijo `taller_pruebas_` y rechaza el nombre de la base original.
+
+Desde `backend/`:
+
+```bash
+.venv/bin/python -B manage.py check --settings=config.settings_test --database=default
+.venv/bin/python -B manage.py runserver 127.0.0.1:8000 --settings=config.settings_test
+```
+
+En otra terminal, desde `frontend/`:
+
+```bash
+npm run dev
+```
+
+Abrir `http://localhost:5173`. El proxy de Vite apunta a
+`http://127.0.0.1:8000/api`; ese puerto debe corresponder al backend seleccionado.
+La configuración de pruebas usa nombres de cookies y una clave de firma distintos
+del entorno original, y deshabilita el envío de correo. La clave de pruebas se
+genera en memoria; puede persistirse mediante `DJANGO_TEST_SECRET_KEY` en el
+archivo local de pruebas. No se imprimen sus valores.
+
+Una variable `DB_TEST_NAME` ya exportada tiene prioridad sobre `.env.pruebas`.
+Revisarla si se quiere seleccionar otra copia existente. El módulo de pruebas
+no crea bases ni tablas al importar la configuración.
+
+## Iniciar con la configuración original
+
+Solo cuando se quiera trabajar expresamente con la base original, desde
+`backend/`:
+
+```bash
+.venv/bin/python -B manage.py runserver 127.0.0.1:8000 --settings=config.settings
+```
+
+Ambos entornos no pueden ocupar simultáneamente el mismo puerto. No se iniciaron
+ni detuvieron servicios durante la preparación. No hay despliegue de producción
+configurado: `DEBUG`, hosts, HTTPS y gestión de secretos requieren revisión antes
+de publicar el sistema.
+
+## Esquema y recuperación
+
+Los 15 modelos del negocio tienen `managed=False`: `migrate` no reconstruye sus
+tablas. La copia de pruebas ya incluye las tablas internas de Django y sus datos.
+No ejecutar migraciones ni cargar `database/schema.sql` sobre la base original.
+El SQL de esquema no sustituye al respaldo completo para recuperar registros o
+estados actuales de secuencias.
+
+Consultar [el procedimiento de respaldo y restauración](docs/RESPALDO_Y_PRUEBAS.md)
+y [el informe de verificación](docs/VERIFICACION_RESTAURACION.md). Las pruebas de
+flujo autenticado, inventario y concurrencia siguen pendientes; no se agregaron
+funciones nuevas ni se modificaron reglas del taller.
