@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import CompatibilidadRefaccion from './CompatibilidadRefaccion'
+import { CLASIFICACIONES, NOTA_UNIVERSAL } from './compatibilidad'
 
 const VACIO = {
   id_categoria: '',
@@ -6,6 +8,8 @@ const VACIO = {
   codigo: '',
   precio_venta: '',
   stock_minimo: '',
+  clasificacion: 'sin_clasificar',
+  aplicaciones: [],
 }
 
 const CAMPOS = [
@@ -83,9 +87,26 @@ export default function Refacciones({ solicitar }) {
       codigo: refaccion.codigo,
       precio_venta: refaccion.precio_venta,
       stock_minimo: String(refaccion.stock_minimo),
+      clasificacion: refaccion.clasificacion,
+      aplicaciones: refaccion.aplicaciones.map((app) => ({ ...app, clave: crypto.randomUUID() })),
     })
     setError('')
     setMensaje('')
+  }
+
+  function agregarAplicacion() {
+    setDatos((actual) => ({ ...actual, aplicaciones: [...actual.aplicaciones, {
+      clave: crypto.randomUUID(), marca: '', modelo: '', anio_inicial: '', anio_final: '', motorizacion: '',
+    }] }))
+  }
+
+  function cambiarAplicacion(clave, campo, valor) {
+    setDatos((actual) => ({ ...actual, aplicaciones: actual.aplicaciones.map((app) =>
+      app.clave === clave ? { ...app, [campo]: valor } : app) }))
+  }
+
+  function quitarAplicacion(clave) {
+    setDatos((actual) => ({ ...actual, aplicaciones: actual.aplicaciones.filter((app) => app.clave !== clave) }))
   }
 
   async function guardar(evento) {
@@ -113,6 +134,11 @@ export default function Refacciones({ solicitar }) {
             codigo: datos.codigo.trim(),
             precio_venta: datos.precio_venta,
             stock_minimo: Number(datos.stock_minimo),
+            clasificacion: datos.clasificacion,
+            aplicaciones: datos.clasificacion === 'especifica' ? datos.aplicaciones.map((app) => ({
+              marca: app.marca, modelo: app.modelo, anio_inicial: Number(app.anio_inicial),
+              anio_final: Number(app.anio_final), motorizacion: app.motorizacion,
+            })) : [],
           }),
         }
       )
@@ -213,6 +239,38 @@ export default function Refacciones({ solicitar }) {
             </p>
           ))}
 
+          <p>
+            <label htmlFor="refaccion-clasificacion">Clasificación</label>
+            <select id="refaccion-clasificacion" name="clasificacion" value={datos.clasificacion} onChange={cambiar}>
+              {Object.entries(CLASIFICACIONES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </p>
+          {datos.clasificacion === 'universal' && <p>{NOTA_UNIVERSAL}</p>}
+          {datos.clasificacion === 'sin_clasificar' && <p>Compatibilidad por verificar. No se deduce por el nombre de la pieza.</p>}
+          {datos.clasificacion !== 'especifica' && datos.aplicaciones.length > 0 && <p role="status">
+            Al guardar se retirarán las aplicaciones del catálogo. Las validaciones históricas de órdenes se conservan.
+          </p>}
+          {datos.clasificacion === 'especifica' && <div className="aplicaciones-editor">
+            <h3>Aplicaciones declaradas por el taller</h3>
+            <p>Motorización vacía declara una aplicación sin esa restricción. Sin aplicaciones, la compatibilidad queda por verificar.</p>
+            {datos.aplicaciones.map((app, index) => <fieldset key={app.clave}>
+              <legend>Aplicación {index + 1}</legend>
+              {[
+                ['marca', 'Marca', 'text', 50], ['modelo', 'Modelo', 'text', 50],
+                ['anio_inicial', 'Año inicial', 'number'], ['anio_final', 'Año final', 'number'],
+                ['motorizacion', 'Motorización (opcional)', 'text', 100],
+              ].map(([campo, etiqueta, tipo, maximo]) => <p key={campo}>
+                <label htmlFor={`app-${app.clave}-${campo}`}>{etiqueta}</label>
+                <input id={`app-${app.clave}-${campo}`} type={tipo} value={app[campo]} maxLength={maximo}
+                  min={tipo === 'number' ? (campo === 'anio_final' ? app.anio_inicial || 1900 : 1900) : undefined}
+                  max={tipo === 'number' ? 2100 : undefined} step={tipo === 'number' ? 1 : undefined}
+                  required={campo !== 'motorizacion'} onChange={(e) => cambiarAplicacion(app.clave, campo, e.target.value)} />
+              </p>)}
+              <button type="button" onClick={() => quitarAplicacion(app.clave)}>Quitar aplicación {index + 1}</button>
+            </fieldset>)}
+            <button type="button" onClick={agregarAplicacion}>Agregar aplicación</button>
+          </div>}
+
           <button type="submit">
             {ocupado ? 'Procesando…' : id === null ? 'Registrar' : 'Guardar cambios'}
           </button>
@@ -227,7 +285,7 @@ export default function Refacciones({ solicitar }) {
 
       {cargando ? (
         <p>Cargando refacciones…</p>
-      ) : refacciones.length === 0 ? (
+      ) : error ? null : refacciones.length === 0 ? (
         <p>No hay refacciones registradas.</p>
       ) : (
         <table>
@@ -237,6 +295,7 @@ export default function Refacciones({ solicitar }) {
               <th>Categoría</th>
               <th>Nombre</th>
               <th>Código</th>
+              <th>Clasificación y aplicaciones</th>
               <th>Precio</th>
               <th>Stock mínimo</th>
               <th>Acciones</th>
@@ -249,6 +308,7 @@ export default function Refacciones({ solicitar }) {
                 <td>{refaccion.categoria_nombre}</td>
                 <td>{refaccion.nombre}</td>
                 <td>{refaccion.codigo}</td>
+                <td><CompatibilidadRefaccion refaccion={refaccion} /></td>
                 <td>
                   {Number(refaccion.precio_venta).toLocaleString('es-MX', {
                     style: 'currency',

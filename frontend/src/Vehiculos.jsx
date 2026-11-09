@@ -6,12 +6,14 @@ const VACIO = {
   marca: '',
   modelo: '',
   anio: '',
+  motorizacion: '',
 }
 
 const CAMPOS = [
   { nombre: 'placas', etiqueta: 'Placas', maximo: 15 },
   { nombre: 'marca', etiqueta: 'Marca', maximo: 50 },
   { nombre: 'modelo', etiqueta: 'Modelo', maximo: 50 },
+  { nombre: 'motorizacion', etiqueta: 'Motorización (opcional)', maximo: 100 },
 ]
 
 export default function Vehiculos({ solicitar }) {
@@ -68,6 +70,7 @@ export default function Vehiculos({ solicitar }) {
       marca: vehiculo.marca,
       modelo: vehiculo.modelo,
       anio: String(vehiculo.anio),
+      motorizacion: vehiculo.motorizacion ?? '',
     })
     setError('')
     setMensaje('')
@@ -98,6 +101,7 @@ export default function Vehiculos({ solicitar }) {
             marca: datos.marca.trim(),
             modelo: datos.modelo.trim(),
             anio: Number(datos.anio),
+            motorizacion: datos.motorizacion.trim(),
           }),
         }
       )
@@ -189,7 +193,7 @@ export default function Vehiculos({ solicitar }) {
                 value={datos[campo.nombre]}
                 onChange={cambiar}
                 maxLength={campo.maximo}
-                required
+                required={campo.nombre !== 'motorizacion'}
               />
             </p>
           ))}
@@ -236,6 +240,7 @@ export default function Vehiculos({ solicitar }) {
               <th>Marca</th>
               <th>Modelo</th>
               <th>Año</th>
+              <th>Motorización</th>
               <th>Acciones</th>
             </tr>
           </thead>
@@ -248,6 +253,7 @@ export default function Vehiculos({ solicitar }) {
                 <td>{vehiculo.marca}</td>
                 <td>{vehiculo.modelo}</td>
                 <td>{vehiculo.anio}</td>
+                <td>{vehiculo.motorizacion || 'Por verificar'}</td>
                 <td>
                   <button disabled={ocupado} onClick={() => editar(vehiculo)}>
                     Editar

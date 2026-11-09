@@ -2,6 +2,9 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 from .models import Clientes, Servicios, Mecanicos, Vehiculos, Proveedores, Categoriasrefacciones, Refacciones, Ordenestrabajo, Detalleorden, Refaccionesorden, Pagos, Compras, Detallecompra, Citas, Diagnosticos
 from decimal import Decimal
+from django.db import transaction
+from .models import AplicacionesRefaccion, ValidacionesCompatibilidad
+from .compatibilidad import normalizar, validar_asignacion
 
 class ClienteSerializer(serializers.ModelSerializer):
     correo = serializers.EmailField(
@@ -76,6 +79,7 @@ class VehiculoSerializer(serializers.ModelSerializer):
             "marca",
             "modelo",
             "anio",
+            "motorizacion",
         ]
         read_only_fields = ["id_vehiculo"]
 
@@ -95,6 +99,31 @@ class CategoriaRefaccionSerializer(serializers.ModelSerializer):
         model = Categoriasrefacciones
         fields = ["id_categoria", "nombre"]
         read_only_fields = ["id_categoria"]
+
+class AplicacionRefaccionSerializer(serializers.ModelSerializer):
+    anio_inicial = serializers.IntegerField(min_value=1900, max_value=2100)
+    anio_final = serializers.IntegerField(min_value=1900, max_value=2100)
+    motorizacion = serializers.CharField(max_length=100, allow_blank=True, required=False, default="")
+
+    def validate(self, attrs):
+        missing = [field for field in ["marca", "modelo", "anio_inicial", "anio_final"] if field not in attrs]
+        if missing:
+            raise serializers.ValidationError({field: "Completa esta aplicación." for field in missing})
+        for field in ["marca", "modelo", "motorizacion"]:
+            attrs[field] = normalizar(attrs.get(field, ""))
+            if len(attrs[field]) > (100 if field == "motorizacion" else 50):
+                raise serializers.ValidationError({field: "El valor normalizado supera la longitud permitida."})
+        if not attrs["marca"] or not attrs["modelo"]:
+            raise serializers.ValidationError("Marca y modelo son obligatorios.")
+        if attrs["anio_final"] < attrs["anio_inicial"]:
+            raise serializers.ValidationError("El año final debe ser mayor o igual al inicial.")
+        return attrs
+
+    class Meta:
+        model = AplicacionesRefaccion
+        fields = ["id_aplicacion", "marca", "modelo", "anio_inicial", "anio_final", "motorizacion"]
+        read_only_fields = ["id_aplicacion"]
+
 
 class RefaccionSerializer(serializers.ModelSerializer):
     id_categoria = serializers.PrimaryKeyRelatedField(
@@ -117,6 +146,38 @@ class RefaccionSerializer(serializers.ModelSerializer):
         max_value=2147483647,
     )
 
+    aplicaciones = AplicacionRefaccionSerializer(many=True, required=False)
+
+    def validate(self, attrs):
+        classification = attrs.get("clasificacion", getattr(self.instance, "clasificacion", "sin_clasificar"))
+        apps = attrs.get("aplicaciones")
+        if apps is None:
+            apps = list(self.instance.aplicaciones.values("marca", "modelo", "anio_inicial", "anio_final", "motorizacion")) if self.instance else []
+        if classification != "especifica" and apps:
+            raise serializers.ValidationError({"aplicaciones": "Solo las específicas admiten aplicaciones. Retira explícitamente las aplicaciones al cambiar la clasificación."})
+        keys = [(normalizar(a["marca"]), normalizar(a["modelo"]), a["anio_inicial"], a["anio_final"], normalizar(a["motorizacion"])) for a in apps]
+        if len(keys) != len(set(keys)):
+            raise serializers.ValidationError({"aplicaciones": "Hay aplicaciones duplicadas; revisa marca, modelo, años y motorización."})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        apps = validated_data.pop("aplicaciones", [])
+        part = super().create(validated_data)
+        for app in apps:
+            AplicacionesRefaccion.objects.create(id_refaccion=part, **app)
+        return part
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        apps = validated_data.pop("aplicaciones", None)
+        part = super().update(instance, validated_data)
+        if apps is not None:
+            part.aplicaciones.all().delete()
+            for app in apps:
+                AplicacionesRefaccion.objects.create(id_refaccion=part, **app)
+        return part
+
     class Meta:
         model = Refacciones
         fields = [
@@ -127,6 +188,8 @@ class RefaccionSerializer(serializers.ModelSerializer):
             "codigo",
             "precio_venta",
             "stock_minimo",
+            "clasificacion",
+            "aplicaciones",
         ]
         read_only_fields = ["id_refaccion"]
 
@@ -282,6 +345,45 @@ class RefaccionOrdenSerializer(serializers.ModelSerializer):
     def get_subtotal(self, obj):
         return format(obj.cantidad * obj.precio_unitario, ".2f")
 
+    confirmar_compatibilidad = serializers.BooleanField(write_only=True, required=False, default=False)
+    observacion_compatibilidad = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=1000, default="")
+    historial_compatibilidad = serializers.SerializerMethodField()
+
+    def get_historial_compatibilidad(self, obj):
+        return [{"id_validacion": item.pk, "estado": item.estado, "fecha": item.fecha,
+                 "usuario": item.usuario_id, "observacion": item.observacion,
+                 "evidencia": item.evidencia} for item in obj.validaciones_compatibilidad.all()]
+
+    def validate(self, attrs):
+        order = attrs.get("id_orden", getattr(self.instance, "id_orden", None))
+        part = attrs.get("id_refaccion", getattr(self.instance, "id_refaccion", None))
+        # Las relaciones se leen dentro del bloqueo de compatibilidad de la vista.
+        self._compatibility_evidence = validar_asignacion(
+            part, order.id_vehiculo, attrs.get("confirmar_compatibilidad", False),
+            attrs.get("observacion_compatibilidad", ""))
+        return attrs
+
+    def _save_evaluation(self, data, instance=None):
+        data.pop("confirmar_compatibilidad", None)
+        observation = data.pop("observacion_compatibilidad", "")
+        detail = super().update(instance, data) if instance else super().create(data)
+        ValidacionesCompatibilidad.objects.create(
+            detalle=detail, detalle_original=detail.pk, id_orden=detail.id_orden,
+            id_refaccion=detail.id_refaccion, usuario=self.context["request"].user,
+            estado=self._compatibility_evidence["resultado"]["estado"],
+            observacion=observation, evidencia=self._compatibility_evidence)
+        if hasattr(detail, "_prefetched_objects_cache"):
+            detail._prefetched_objects_cache.pop("validaciones_compatibilidad", None)
+        return detail
+
+    @transaction.atomic
+    def create(self, validated_data):
+        return self._save_evaluation(validated_data)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        return self._save_evaluation(validated_data, instance)
+
     class Meta:
         model = Refaccionesorden
         fields = [
@@ -293,6 +395,9 @@ class RefaccionOrdenSerializer(serializers.ModelSerializer):
             "cantidad",
             "precio_unitario",
             "subtotal",
+            "confirmar_compatibilidad",
+            "observacion_compatibilidad",
+            "historial_compatibilidad",
         ]
         read_only_fields = ["id_refaccion_orden"]
 

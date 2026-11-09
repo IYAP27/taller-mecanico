@@ -2,7 +2,7 @@
 
 Aplicación con React/Vite, Django/DRF y PostgreSQL. Incluye respaldo, configuración
 de pruebas, clientes ampliados, recepción con fotos privadas y áreas/ubicación
-física de vehículos. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
+física de vehículos, además de clasificación y compatibilidad declarada de refacciones. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
 la base original conserva su esquema y sus datos anteriores.
 
 ## Estructura
@@ -100,7 +100,8 @@ no crea bases ni tablas al importar la configuración.
 
 ## Compatibilidad con la base original
 
-Esta revisión requiere `001` (clientes), `002` (recepción) y `003` (áreas/ubicación). Usar siempre
+Esta revisión requiere `001` (clientes), `002` (recepción), `003` (áreas/ubicación)
+y `004` (clasificación/compatibilidad). Usar siempre
 `--settings=config.settings_test` al iniciarla: la base original aún tiene el
 esquema previo. El arranque con `config.settings` corresponde a la revisión
 anterior del código. No se debe aplicar el SQL nuevo a la base original.
@@ -143,8 +144,8 @@ el script SQL, las guardas de destino y las pruebas que usan datos ficticios.
 
 Consultar también [el procedimiento de respaldo y restauración](docs/RESPALDO_Y_PRUEBAS.md)
 y [el informe histórico de verificación](docs/VERIFICACION_RESTAURACION.md). Las
-pruebas completas de inventario y carga global siguen pendientes; la concurrencia
-de ubicaciones se verifica en la etapa de áreas.
+pruebas de stock y concurrencia de compatibilidad están documentadas en la nueva
+etapa; la prueba de carga global sigue pendiente.
 
 ## Recepción de vehículos
 
@@ -186,3 +187,22 @@ secretos. `schema.sql` es una referencia de consulta; para actualizar una copia
 existente usar los incrementales que le falten, nunca cargar la referencia
 completa encima de sus datos. La secuencia histórica parte de
 `schema_baseline.sql`; los respaldos recuperables incluyen también datos y fotos.
+
+
+## Clasificación y compatibilidad de refacciones
+
+En **Refacciones**, elegir Universal, Específica por vehículo o Sin clasificar.
+Las específicas admiten varias aplicaciones relacionadas por marca, modelo,
+rango de años y motorización opcional. En **Vehículos** puede anotarse el motor
+sin alterar los datos previos; en **Inventario** se consultan clasificación y
+aplicaciones junto a las mismas existencias.
+
+En **Órdenes → Refacciones**, se muestra el vehículo y se filtra el catálogo por
+compatibles, universales o todas. El servidor rechaza incompatibilidades conocidas
+y exige confirmación explícita con observación para lo que quede por verificar.
+Universal es una declaración del taller: verificar especificaciones antes de usar.
+Los registros anteriores siguen sin clasificar y sus detalles no se modifican.
+
+Consultar [Clasificación y compatibilidad](docs/CLASIFICACION_Y_COMPATIBILIDAD.md)
+para el SQL `004`, criterios de comparación, historia, permisos, pruebas y pasos
+en pantalla. No se modificó el mecanismo de inventario ni se agregaron paquetes.

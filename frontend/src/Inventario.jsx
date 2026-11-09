@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CompatibilidadRefaccion from './CompatibilidadRefaccion'
 
 export default function Inventario({ solicitar }) {
   const [refacciones, setRefacciones] = useState([])
@@ -71,6 +72,7 @@ export default function Inventario({ solicitar }) {
               <th scope="col">Código</th>
               <th scope="col">Refacción</th>
               <th scope="col">Categoría</th>
+              <th scope="col">Clasificación y aplicaciones</th>
               <th scope="col">Compradas</th>
               <th scope="col">Asignadas</th>
               <th scope="col">Disponibles</th>
@@ -85,6 +87,7 @@ export default function Inventario({ solicitar }) {
                 <td>{refaccion.codigo}</td>
                 <td>{refaccion.nombre}</td>
                 <td>{refaccion.categoria_nombre}</td>
+                <td><CompatibilidadRefaccion refaccion={refaccion} /></td>
                 <td>{refaccion.entradas_compras}</td>
                 <td>{refaccion.unidades_asignadas}</td>
                 <td><strong>{refaccion.disponible}</strong></td>

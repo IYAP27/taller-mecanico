@@ -6,7 +6,8 @@ que su esquema actual incluye siete columnas y un CHECK adicionales. Los
 resultados de abajo se conservan como evidencia histórica de la restauración.
 Posteriormente se aplicó el cambio `002` de [recepciones y fotos privadas](RECEPCIONES.md)
 solo a la copia; los conteos de este informe siguen correspondiendo al respaldo inicial.
-Después se agregó `003` de [áreas y movimientos](AREAS_Y_UBICACIONES.md). La
+Después se agregaron `003` de [áreas y movimientos](AREAS_Y_UBICACIONES.md) y
+`004` de [clasificación/compatibilidad](CLASIFICACION_Y_COMPATIBILIDAD.md), solo en pruebas. La
 referencia histórica original se conserva en `database/schema_baseline.sql`;
 `database/schema.sql` refleja ahora la copia actualizada, siempre sin datos.
 

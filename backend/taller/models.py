@@ -170,6 +170,10 @@ class Refacciones(models.Model):
     codigo = models.CharField(unique=True, max_length=30)
     precio_venta = models.DecimalField(max_digits=10, decimal_places=2)
     stock_minimo = models.IntegerField()
+    clasificacion = models.CharField(max_length=16, default="sin_clasificar", choices=[
+        ("sin_clasificar", "Sin clasificar"), ("universal", "Universal"),
+        ("especifica", "Específica por vehículo"),
+    ])
 
     class Meta:
         managed = False
@@ -206,10 +210,44 @@ class Vehiculos(models.Model):
     marca = models.CharField(max_length=50)
     modelo = models.CharField(max_length=50)
     anio = models.IntegerField()
+    motorizacion = models.CharField(max_length=100, blank=True, default="")
 
     class Meta:
         managed = False
         db_table = 'vehiculos'
+
+
+class AplicacionesRefaccion(models.Model):
+    id_aplicacion = models.AutoField(primary_key=True)
+    id_refaccion = models.ForeignKey(Refacciones, models.CASCADE, db_column="id_refaccion", related_name="aplicaciones")
+    marca = models.CharField(max_length=50)
+    modelo = models.CharField(max_length=50)
+    anio_inicial = models.IntegerField()
+    anio_final = models.IntegerField()
+    motorizacion = models.CharField(max_length=100, blank=True, default="")
+
+    class Meta:
+        managed = False
+        db_table = "aplicacionesrefaccion"
+        ordering = ["id_aplicacion"]
+
+
+class ValidacionesCompatibilidad(models.Model):
+    id_validacion = models.AutoField(primary_key=True)
+    detalle = models.ForeignKey(Refaccionesorden, models.SET_NULL, db_column="id_detalle", null=True, related_name="validaciones_compatibilidad")
+    detalle_original = models.IntegerField()
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column="id_orden", related_name="validaciones_compatibilidad")
+    id_refaccion = models.ForeignKey(Refacciones, models.PROTECT, db_column="id_refaccion")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column="usuario")
+    fecha = models.DateTimeField(default=timezone.now)
+    estado = models.CharField(max_length=16)
+    observacion = models.CharField(max_length=1000, blank=True, default="")
+    evidencia = models.JSONField()
+
+    class Meta:
+        managed = False
+        db_table = "validacionescompatibilidad"
+        ordering = ["-id_validacion"]
 
 
 class Recepciones(models.Model):

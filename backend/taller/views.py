@@ -9,6 +9,8 @@ from django.db.models import DecimalField, F, Sum, BigIntegerField, OuterRef, Su
 from rest_framework.decorators import action
 from django.db.models.functions import Coalesce
 from .inventario import InventarioProtegidoMixin
+from .compatibilidad import CompatibilidadProtegidaMixin, evaluar, NOTA_UNIVERSAL, lock_compatibilidad
+from .serializers import AplicacionRefaccionSerializer
 from .recepcion_permissions import CanViewReception, verify_test_database
 from .recepcion_permissions import CanAddReception
 from .ubicacion_service import lock_yard, register_movement, preserve_order_vehicle
@@ -89,7 +91,7 @@ class MecanicoViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_409_CONFLICT,
             )
 
-class VehiculoViewSet(viewsets.ModelViewSet):
+class VehiculoViewSet(CompatibilidadProtegidaMixin, viewsets.ModelViewSet):
     queryset = (
         Vehiculos.objects
         .select_related("id_cliente")
@@ -154,10 +156,11 @@ class CategoriaRefaccionViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_409_CONFLICT,
             )
 
-class RefaccionViewSet(viewsets.ModelViewSet):
+class RefaccionViewSet(CompatibilidadProtegidaMixin, viewsets.ModelViewSet):
     queryset = (
         Refacciones.objects
         .select_related("id_categoria")
+        .prefetch_related("aplicaciones")
         .all()
         .order_by("id_refaccion")
     )
@@ -179,6 +182,36 @@ class RefaccionViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_409_CONFLICT,
             )
     
+    @action(detail=False, methods=["get"], url_path="para-orden")
+    def para_orden(self, request):
+        from django.db import transaction
+        from django.shortcuts import get_object_or_404
+        try:
+            order_id = int(request.query_params.get("id_orden", ""))
+            if not 1 <= order_id <= 2147483647:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise ValidationError({"id_orden": "Indica una orden válida."})
+        choice = request.query_params.get("filtro", "todas")
+        if choice not in ["todas", "compatibles", "universales"]:
+            raise ValidationError({"filtro": "Usa compatibles, universales o todas."})
+        with transaction.atomic():
+            lock_compatibilidad()
+            order = get_object_or_404(Ordenestrabajo.objects.select_related("id_vehiculo"), pk=order_id)
+            parts = []
+            for part in self.get_queryset():
+                result = evaluar(part, order.id_vehiculo)
+                if choice == "universales" and part.clasificacion != "universal":
+                    continue
+                if choice == "compatibles" and result["estado"] != "compatible":
+                    continue
+                parts.append({**self.get_serializer(part).data, "compatibilidad": result})
+            vehicle = order.id_vehiculo
+            return Response({"vehiculo": {"id_vehiculo": vehicle.pk, "placas": vehicle.placas,
+                "marca": vehicle.marca, "modelo": vehicle.modelo, "anio": vehicle.anio,
+                "motorizacion": vehicle.motorizacion}, "refacciones": parts,
+                "nota_universal": NOTA_UNIVERSAL})
+
     @action(detail=False, methods=["get"], url_path="inventario")
     def inventario(self, request):
         entradas = (
@@ -233,6 +266,8 @@ class RefaccionViewSet(viewsets.ModelViewSet):
                 "codigo": refaccion.codigo,
                 "nombre": refaccion.nombre,
                 "categoria_nombre": refaccion.id_categoria.nombre,
+                "clasificacion": refaccion.clasificacion,
+                "aplicaciones": AplicacionRefaccionSerializer(refaccion.aplicaciones.all(), many=True).data,
                 "entradas_compras": refaccion.entradas_compras,
                 "unidades_asignadas": refaccion.unidades_asignadas,
                 "disponible": refaccion.disponible,
@@ -246,7 +281,7 @@ class RefaccionViewSet(viewsets.ModelViewSet):
 
         return Response(datos)
 
-class OrdenTrabajoViewSet(InventarioProtegidoMixin, viewsets.ModelViewSet):
+class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin, viewsets.ModelViewSet):
     queryset = (
         Ordenestrabajo.objects
         .select_related(
@@ -398,10 +433,11 @@ class DetalleOrdenViewSet(viewsets.ModelViewSet):
 
         return queryset.filter(id_orden_id=id_orden)
 
-class RefaccionOrdenViewSet(InventarioProtegidoMixin, viewsets.ModelViewSet):
+class RefaccionOrdenViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin, viewsets.ModelViewSet):
     queryset = (
         Refaccionesorden.objects
-        .select_related("id_orden", "id_refaccion")
+        .select_related("id_orden__id_vehiculo", "id_refaccion")
+        .prefetch_related("id_refaccion__aplicaciones", "validaciones_compatibilidad")
         .order_by("id_refaccion_orden")
     )
     serializer_class = RefaccionOrdenSerializer

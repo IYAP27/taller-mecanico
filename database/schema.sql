@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict YLaZkzcKOegOqUZxNY2bojPmxHiUyR879GDNu0k98AhjdYF7z1KiiQmmzCuREaK
+\restrict 8rYfv3UQlcKaM8uIxW4nlCIc4uveaduNTRUb7vgmPfa0v4G5cUgx7vQSX2KizBW
 
 -- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
 -- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
@@ -36,6 +36,17 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+
+
+--
+-- Name: normalizar_compatibilidad(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.normalizar_compatibilidad(text) RETURNS text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $_$
+    SELECT upper(btrim(regexp_replace($1, '[[:space:]]+', ' ', 'g')))
+$_$;
 
 
 --
@@ -90,6 +101,39 @@ $$;
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
+
+--
+-- Name: aplicacionesrefaccion; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.aplicacionesrefaccion (
+    id_aplicacion integer NOT NULL,
+    id_refaccion integer NOT NULL,
+    marca character varying(50) NOT NULL,
+    modelo character varying(50) NOT NULL,
+    anio_inicial integer NOT NULL,
+    anio_final integer NOT NULL,
+    motorizacion character varying(100) DEFAULT ''::character varying NOT NULL,
+    CONSTRAINT aplicacionesrefaccion_anio_inicial_check CHECK (((anio_inicial >= 1900) AND (anio_inicial <= 2100))),
+    CONSTRAINT aplicacionesrefaccion_check CHECK ((((anio_final >= 1900) AND (anio_final <= 2100)) AND (anio_final >= anio_inicial))),
+    CONSTRAINT aplicacionesrefaccion_marca_check CHECK ((length(public.normalizar_compatibilidad((marca)::text)) > 0)),
+    CONSTRAINT aplicacionesrefaccion_modelo_check CHECK ((length(public.normalizar_compatibilidad((modelo)::text)) > 0))
+);
+
+
+--
+-- Name: aplicacionesrefaccion_id_aplicacion_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.aplicacionesrefaccion ALTER COLUMN id_aplicacion ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.aplicacionesrefaccion_id_aplicacion_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
 
 --
 -- Name: areastaller; Type: TABLE; Schema: public; Owner: -
@@ -798,6 +842,8 @@ CREATE TABLE public.refacciones (
     codigo character varying(30) NOT NULL,
     precio_venta numeric(10,2) NOT NULL,
     stock_minimo integer NOT NULL,
+    clasificacion character varying(16) DEFAULT 'sin_clasificar'::character varying NOT NULL,
+    CONSTRAINT refacciones_clasificacion_check CHECK (((clasificacion)::text = ANY ((ARRAY['sin_clasificar'::character varying, 'universal'::character varying, 'especifica'::character varying])::text[]))),
     CONSTRAINT refacciones_precio_venta_check CHECK ((precio_venta >= (0)::numeric)),
     CONSTRAINT refacciones_stock_minimo_check CHECK ((stock_minimo >= 0))
 );
@@ -884,6 +930,41 @@ CREATE TABLE public.ubicacionesvehiculo (
 
 
 --
+-- Name: validacionescompatibilidad; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.validacionescompatibilidad (
+    id_validacion integer NOT NULL,
+    id_detalle integer,
+    detalle_original integer NOT NULL,
+    id_orden integer NOT NULL,
+    id_refaccion integer NOT NULL,
+    usuario integer NOT NULL,
+    fecha timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    estado character varying(16) NOT NULL,
+    observacion character varying(1000) DEFAULT ''::character varying NOT NULL,
+    evidencia jsonb NOT NULL,
+    CONSTRAINT validacionescompatibilidad_check CHECK ((((estado)::text <> 'por_verificar'::text) OR (length(btrim((observacion)::text)) > 0))),
+    CONSTRAINT validacionescompatibilidad_estado_check CHECK (((estado)::text = ANY ((ARRAY['compatible'::character varying, 'por_verificar'::character varying])::text[]))),
+    CONSTRAINT validacionescompatibilidad_evidencia_check CHECK ((jsonb_typeof(evidencia) = 'object'::text))
+);
+
+
+--
+-- Name: validacionescompatibilidad_id_validacion_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.validacionescompatibilidad ALTER COLUMN id_validacion ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.validacionescompatibilidad_id_validacion_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: vehiculos; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -894,6 +975,7 @@ CREATE TABLE public.vehiculos (
     marca character varying(50) NOT NULL,
     modelo character varying(50) NOT NULL,
     anio integer NOT NULL,
+    motorizacion character varying(100) DEFAULT ''::character varying NOT NULL,
     CONSTRAINT vehiculos_anio_check CHECK (((anio >= 1900) AND (anio <= 2100)))
 );
 
@@ -910,6 +992,14 @@ ALTER TABLE public.vehiculos ALTER COLUMN id_vehiculo ADD GENERATED ALWAYS AS ID
     NO MAXVALUE
     CACHE 1
 );
+
+
+--
+-- Name: aplicacionesrefaccion aplicacionesrefaccion_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aplicacionesrefaccion
+    ADD CONSTRAINT aplicacionesrefaccion_pkey PRIMARY KEY (id_aplicacion);
 
 
 --
@@ -1289,6 +1379,14 @@ ALTER TABLE ONLY public.refaccionesorden
 
 
 --
+-- Name: validacionescompatibilidad validacionescompatibilidad_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.validacionescompatibilidad
+    ADD CONSTRAINT validacionescompatibilidad_pkey PRIMARY KEY (id_validacion);
+
+
+--
 -- Name: vehiculos vehiculos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1302,6 +1400,20 @@ ALTER TABLE ONLY public.vehiculos
 
 ALTER TABLE ONLY public.vehiculos
     ADD CONSTRAINT vehiculos_placas_key UNIQUE (placas);
+
+
+--
+-- Name: aplicaciones_no_duplicadas; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX aplicaciones_no_duplicadas ON public.aplicacionesrefaccion USING btree (id_refaccion, public.normalizar_compatibilidad((marca)::text), public.normalizar_compatibilidad((modelo)::text), anio_inicial, anio_final, public.normalizar_compatibilidad((motorizacion)::text));
+
+
+--
+-- Name: aplicaciones_refaccion_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX aplicaciones_refaccion_idx ON public.aplicacionesrefaccion USING btree (id_refaccion);
 
 
 --
@@ -1459,6 +1571,34 @@ CREATE INDEX ubicaciones_area_idx ON public.ubicacionesvehiculo USING btree (id_
 
 
 --
+-- Name: validaciones_detalle_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX validaciones_detalle_idx ON public.validacionescompatibilidad USING btree (id_detalle, id_validacion DESC);
+
+
+--
+-- Name: validaciones_orden_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX validaciones_orden_idx ON public.validacionescompatibilidad USING btree (id_orden);
+
+
+--
+-- Name: validaciones_refaccion_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX validaciones_refaccion_idx ON public.validacionescompatibilidad USING btree (id_refaccion);
+
+
+--
+-- Name: validaciones_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX validaciones_usuario_idx ON public.validacionescompatibilidad USING btree (usuario);
+
+
+--
 -- Name: areastaller area_validar_ocupacion; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1477,6 +1617,14 @@ CREATE TRIGGER orden_conservar_vehiculo BEFORE UPDATE OF id_vehiculo ON public.o
 --
 
 CREATE TRIGGER ubicacion_validar_cupo BEFORE INSERT OR UPDATE ON public.ubicacionesvehiculo FOR EACH ROW EXECUTE FUNCTION public.validar_cupo_ubicacion();
+
+
+--
+-- Name: aplicacionesrefaccion aplicacionesrefaccion_id_refaccion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aplicacionesrefaccion
+    ADD CONSTRAINT aplicacionesrefaccion_id_refaccion_fkey FOREIGN KEY (id_refaccion) REFERENCES public.refacciones(id_refaccion) ON DELETE CASCADE;
 
 
 --
@@ -1744,6 +1892,38 @@ ALTER TABLE ONLY public.ubicacionesvehiculo
 
 
 --
+-- Name: validacionescompatibilidad validacionescompatibilidad_id_detalle_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.validacionescompatibilidad
+    ADD CONSTRAINT validacionescompatibilidad_id_detalle_fkey FOREIGN KEY (id_detalle) REFERENCES public.refaccionesorden(id_refaccion_orden) ON DELETE SET NULL;
+
+
+--
+-- Name: validacionescompatibilidad validacionescompatibilidad_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.validacionescompatibilidad
+    ADD CONSTRAINT validacionescompatibilidad_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: validacionescompatibilidad validacionescompatibilidad_id_refaccion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.validacionescompatibilidad
+    ADD CONSTRAINT validacionescompatibilidad_id_refaccion_fkey FOREIGN KEY (id_refaccion) REFERENCES public.refacciones(id_refaccion);
+
+
+--
+-- Name: validacionescompatibilidad validacionescompatibilidad_usuario_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.validacionescompatibilidad
+    ADD CONSTRAINT validacionescompatibilidad_usuario_fkey FOREIGN KEY (usuario) REFERENCES public.auth_user(id);
+
+
+--
 -- Name: vehiculos vehiculos_id_cliente_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1755,5 +1935,5 @@ ALTER TABLE ONLY public.vehiculos
 -- PostgreSQL database dump complete
 --
 
-\unrestrict YLaZkzcKOegOqUZxNY2bojPmxHiUyR879GDNu0k98AhjdYF7z1KiiQmmzCuREaK
+\unrestrict 8rYfv3UQlcKaM8uIxW4nlCIc4uveaduNTRUb7vgmPfa0v4G5cUgx7vQSX2KizBW
 
