@@ -123,8 +123,9 @@ omite propietarios/ACL/comentarios y revisa el SQL contra secretos e instruccion
 de datos antes de sustituir la referencia de forma atómica. La base original no
 se consulta para esta exportación.
 
-El esquema actual incluye `001`, `002`, `003` y `004`
-([clasificación/compatibilidad](CLASIFICACION_Y_COMPATIBILIDAD.md)). No ejecutar otra vez esos
+El esquema actual incluye `001`, `002`, `003`, `004`
+([clasificación/compatibilidad](CLASIFICACION_Y_COMPATIBILIDAD.md)) y `005`
+([diagnóstico/presupuesto/autorización](DIAGNOSTICO_PRESUPUESTO_AUTORIZACION.md)). No ejecutar otra vez esos
 incrementales sobre la referencia actual ya cargada. Para recuperar una base con
 datos, restaurar un respaldo en una base nueva y aplicar únicamente los cambios
 que falten, siguiendo las guardas de `.env.pruebas`; luego verificar estructura,

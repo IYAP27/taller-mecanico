@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 from .recepciones import ReceptionViewSet, ReceptionPhotoContent
 from .ubicaciones import AreaViewSet
+from .presupuestos import PresupuestoViewSet, DiagnosticoViewSet
 
 from .auth_views import (
     sesion,
@@ -24,11 +25,11 @@ from .views import (
     CompraViewSet,
     DetalleCompraViewSet,
     CitaViewSet,
-    DiagnosticoViewSet,
 )
 
 
 router = DefaultRouter()
+router.register("presupuestos", PresupuestoViewSet, basename="presupuesto")
 router.register("recepciones", ReceptionViewSet, basename="recepcion")
 router.register("areas", AreaViewSet, basename="area")
 

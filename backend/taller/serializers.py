@@ -570,16 +570,7 @@ class CitaSerializer(serializers.ModelSerializer):
         read_only_fields = ["id_cita"]
 
 class DiagnosticoSerializer(serializers.ModelSerializer):
-    id_orden = serializers.PrimaryKeyRelatedField(
-        queryset=Ordenestrabajo.objects.all(),
-    )
-
     class Meta:
         model = Diagnosticos
-        fields = [
-            "id_diagnostico",
-            "id_orden",
-            "fecha",
-            "descripcion",
-        ]
-        read_only_fields = ["id_diagnostico"]
+        fields = ["id_diagnostico", "id_orden", "fecha", "descripcion", "trabajo_recomendado", "registrado_en", "usuario"]
+        read_only_fields = ["id_diagnostico", "fecha", "registrado_en", "usuario"]

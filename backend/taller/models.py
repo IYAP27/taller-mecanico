@@ -109,7 +109,10 @@ class Diagnosticos(models.Model):
     id_diagnostico = models.AutoField(primary_key=True)
     id_orden = models.ForeignKey('Ordenestrabajo', models.PROTECT, db_column='id_orden')
     fecha = models.DateField()
-    descripcion = models.CharField(max_length=200)
+    descripcion = models.CharField(max_length=5000)
+    trabajo_recomendado = models.CharField(max_length=5000, blank=True, default="")
+    registrado_en = models.DateTimeField(null=True, editable=False)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column="usuario", null=True, editable=False)
 
     class Meta:
         managed = False
@@ -248,6 +251,78 @@ class ValidacionesCompatibilidad(models.Model):
         managed = False
         db_table = "validacionescompatibilidad"
         ordering = ["-id_validacion"]
+
+
+class Presupuestos(models.Model):
+    id_presupuesto = models.AutoField(primary_key=True)
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column="id_orden", related_name="presupuestos")
+    version = models.IntegerField()
+    revision = models.IntegerField(default=1)
+    estado = models.CharField(max_length=32, default="Borrador")
+    creado_en = models.DateTimeField(default=timezone.now)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column="creado_por", related_name="presupuestos_creados")
+    emitido_en = models.DateTimeField(null=True)
+    emitido_por = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column="emitido_por", related_name="presupuestos_emitidos", null=True)
+    origen = models.ForeignKey("self", models.PROTECT, null=True, db_column="origen")
+    total = models.DecimalField(max_digits=24, decimal_places=2, default=0)
+    contexto = models.JSONField(default=dict)
+
+    class Meta:
+        managed = False
+        db_table = "presupuestos"
+        ordering = ["-version"]
+        unique_together = [("id_orden", "version")]
+
+
+class PartidasPresupuesto(models.Model):
+    id_partida = models.AutoField(primary_key=True)
+    presupuesto = models.ForeignKey(Presupuestos, models.PROTECT, db_column="id_presupuesto", related_name="partidas")
+    posicion = models.IntegerField()
+    tipo = models.CharField(max_length=10)
+    servicio = models.ForeignKey(Servicios, models.PROTECT, null=True, db_column="id_servicio")
+    refaccion = models.ForeignKey(Refacciones, models.PROTECT, null=True, db_column="id_refaccion")
+    codigo = models.CharField(max_length=30, blank=True, default="")
+    descripcion = models.CharField(max_length=1000)
+    cantidad = models.IntegerField()
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+    subtotal = models.DecimalField(max_digits=24, decimal_places=2)
+    compatibilidad = models.JSONField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "partidaspresupuesto"
+        ordering = ["posicion"]
+
+
+class DecisionesPresupuesto(models.Model):
+    id_decision = models.AutoField(primary_key=True)
+    presupuesto = models.OneToOneField(Presupuestos, models.PROTECT, db_column="id_presupuesto", related_name="decision")
+    decision = models.CharField(max_length=10)
+    persona = models.CharField(max_length=150)
+    medio = models.CharField(max_length=12)
+    observacion = models.CharField(max_length=1000, blank=True, default="")
+    fecha = models.DateTimeField(default=timezone.now)
+    usuario_comunica = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column="usuario_comunica")
+
+    class Meta:
+        managed = False
+        db_table = "decisionespresupuesto"
+
+
+class EventosPresupuesto(models.Model):
+    id_evento = models.AutoField(primary_key=True)
+    presupuesto = models.ForeignKey(Presupuestos, models.PROTECT, db_column="id_presupuesto", related_name="historial")
+    tipo = models.CharField(max_length=16)
+    estado_anterior = models.CharField(max_length=32, blank=True, default="")
+    estado_nuevo = models.CharField(max_length=32)
+    fecha = models.DateTimeField(default=timezone.now)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column="usuario")
+    detalle = models.JSONField(default=dict)
+
+    class Meta:
+        managed = False
+        db_table = "eventospresupuesto"
+        ordering = ["id_evento"]
 
 
 class Recepciones(models.Model):

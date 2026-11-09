@@ -2,7 +2,8 @@
 
 Aplicación con React/Vite, Django/DRF y PostgreSQL. Incluye respaldo, configuración
 de pruebas, clientes ampliados, recepción con fotos privadas y áreas/ubicación
-física de vehículos, además de clasificación y compatibilidad declarada de refacciones. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
+física de vehículos, clasificación/compatibilidad de refacciones y diagnóstico,
+presupuesto versionado y decisión manual del cliente desde la orden. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
 la base original conserva su esquema y sus datos anteriores.
 
 ## Estructura
@@ -100,13 +101,14 @@ no crea bases ni tablas al importar la configuración.
 
 ## Compatibilidad con la base original
 
-Esta revisión requiere `001` (clientes), `002` (recepción), `003` (áreas/ubicación)
-y `004` (clasificación/compatibilidad). Usar siempre
+Esta revisión requiere `001` (clientes), `002` (recepción), `003` (áreas/ubicación),
+`004` (clasificación/compatibilidad) y `005` (diagnóstico/presupuesto/autorización). Usar siempre
 `--settings=config.settings_test` al iniciarla: la base original aún tiene el
 esquema previo. El arranque con `config.settings` corresponde a la revisión
 anterior del código. No se debe aplicar el SQL nuevo a la base original.
 
-No se iniciaron ni detuvieron servicios durante esta mejora. No hay despliegue de producción
+Los procesos de desarrollo se iniciaron para verificar la etapa de presupuestos
+con `config.settings_test` y Vite. No hay despliegue de producción
 configurado: `DEBUG`, hosts, HTTPS y gestión de secretos requieren revisión antes
 de publicar el sistema.
 
@@ -206,3 +208,22 @@ Los registros anteriores siguen sin clasificar y sus detalles no se modifican.
 Consultar [Clasificación y compatibilidad](docs/CLASIFICACION_Y_COMPATIBILIDAD.md)
 para el SQL `004`, criterios de comparación, historia, permisos, pruebas y pasos
 en pantalla. No se modificó el mecanismo de inventario ni se agregaron paquetes.
+
+
+## Diagnóstico, presupuesto y autorización
+
+**Órdenes → Abrir detalle** reúne Resumen, Recepción, Ubicación, Diagnóstico y
+Presupuesto, con acceso a Servicios ejecutados, Refacciones asignadas y Pagos.
+Los diagnósticos anteriores se conservan; los nuevos registran fecha/usuario del
+servidor y trabajo recomendado. Para consultar se requiere el permiso existente
+de consulta de recepción, y para operar ambos permisos del grupo Recepción o
+superusuario. No se concedieron permisos nuevos a las cuentas.
+
+Los presupuestos guardan borradores, versiones emitidas y decisiones manuales del
+cliente. Cotizar y autorizar **no registra ejecución ni consume o reserva stock**.
+No cambia total ejecutado, pagos, estado de reparación ni salida física. Los
+cambios sobre una versión emitida generan otra; al emitirla se sustituye la
+anterior sin borrar su contenido/decisión/historia.
+
+Consultar [Diagnóstico, presupuesto y autorización](docs/DIAGNOSTICO_PRESUPUESTO_AUTORIZACION.md)
+para SQL `005`, permisos, concurrencia, límites y pasos de prueba en pantalla.

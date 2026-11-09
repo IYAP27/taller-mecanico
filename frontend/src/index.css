@@ -147,3 +147,13 @@ td:last-child button:last-child:not(:first-child):hover:not(:disabled) { backgro
 .compatibilidad-confirmacion > label:first-child { display: flex; align-items: flex-start; gap: 10px; }
 .compatibilidad-confirmacion input[type="checkbox"] { width: 20px; min-height: 20px; flex: 0 0 20px; }
 .validacion-historica { border-bottom: 1px solid var(--borde); padding-block: 8px; }
+
+.orden-detalle { margin-block: 20px 30px; padding: clamp(12px, 3vw, 22px); border: 1px solid var(--borde); border-radius: 10px; }
+.orden-secciones, .presupuesto-acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 16px; }
+.orden-secciones button[aria-pressed="true"] { background: var(--primario); color: #fff; border-color: var(--primario); }
+.diagnostico-formulario, .presupuesto-formulario { display: block; margin-top: 18px; }
+.diagnostico-entrada { padding: 16px; margin-block: 16px; border: 1px solid var(--borde); border-radius: 8px; }
+.texto-con-saltos { white-space: pre-wrap; }
+.presupuesto-partida { grid-column: 1 / -1; width: 100%; }
+.presupuesto-aviso { padding: 14px; background: var(--primario-suave); border-radius: 8px; }
+.presupuesto-cifras dd { font-size: clamp(17px, 3vw, 22px); }

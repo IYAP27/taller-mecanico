@@ -10,6 +10,8 @@ Después se agregaron `003` de [áreas y movimientos](AREAS_Y_UBICACIONES.md) y
 `004` de [clasificación/compatibilidad](CLASIFICACION_Y_COMPATIBILIDAD.md), solo en pruebas. La
 referencia histórica original se conserva en `database/schema_baseline.sql`;
 `database/schema.sql` refleja ahora la copia actualizada, siempre sin datos.
+La copia también incluye `005` de [diagnóstico/presupuesto/autorización](DIAGNOSTICO_PRESUPUESTO_AUTORIZACION.md);
+los conteos de abajo siguen describiendo la restauración inicial.
 
 Fecha de comprobación (UTC): `2026-11-07T21:40:51.313045+00:00`.
 Base de pruebas: `taller_pruebas_20261107t213623z_3491c3`.

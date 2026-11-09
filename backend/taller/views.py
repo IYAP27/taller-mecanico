@@ -15,7 +15,7 @@ from .recepcion_permissions import CanViewReception, verify_test_database
 from .recepcion_permissions import CanAddReception
 from .ubicacion_service import lock_yard, register_movement, preserve_order_vehicle
 
-from .models import Clientes, Servicios, Mecanicos, Vehiculos, Proveedores, Categoriasrefacciones, Refacciones, Ordenestrabajo, Detalleorden, Refaccionesorden, Pagos, Compras, Detallecompra, Citas, Diagnosticos
+from .models import Clientes, Servicios, Mecanicos, Vehiculos, Proveedores, Categoriasrefacciones, Refacciones, Ordenestrabajo, Detalleorden, Refaccionesorden, Pagos, Compras, Detallecompra, Citas
 
 from .serializers import (
     ClienteSerializer,
@@ -32,7 +32,6 @@ from .serializers import (
     CompraSerializer, 
     DetalleCompraSerializer,
     CitaSerializer,
-    DiagnosticoSerializer,
 )
 
 
@@ -301,6 +300,9 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
             lock_yard()
             fresh = Ordenestrabajo.objects.select_for_update().get(pk=serializer.instance.pk)
             if "id_vehiculo" in serializer.validated_data:
+                if (serializer.validated_data["id_vehiculo"].pk != fresh.id_vehiculo_id
+                    and fresh.presupuestos.exists()):
+                    raise ValidationError({"id_vehiculo": "La orden tiene presupuestos; conserva el vehículo vinculado."})
                 preserve_order_vehicle(fresh,serializer.validated_data["id_vehiculo"])
             serializer.instance = fresh
             serializer.save()
@@ -558,33 +560,3 @@ class CitaViewSet(viewsets.ModelViewSet):
     serializer_class = CitaSerializer
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
-
-class DiagnosticoViewSet(viewsets.ModelViewSet):
-    queryset = Diagnosticos.objects.all().order_by(
-        "-fecha",
-        "-id_diagnostico",
-    )
-    serializer_class = DiagnosticoSerializer
-    authentication_classes = [SessionAuthentication]
-    permission_classes = [IsAuthenticated]
-
-    def get_queryset(self):
-        queryset = super().get_queryset()
-        valor = self.request.query_params.get("id_orden")
-
-        if valor is None:
-            return queryset
-
-        try:
-            id_orden = int(valor)
-        except (ValueError, TypeError):
-            raise ValidationError({
-                "id_orden": "Indica un identificador entero válido."
-            })
-
-        if not 1 <= id_orden <= 2147483647:
-            raise ValidationError({
-                "id_orden": "El identificador está fuera del rango válido."
-            })
-
-        return queryset.filter(id_orden_id=id_orden)

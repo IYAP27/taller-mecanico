@@ -1,11 +1,5 @@
-import DiagnosticosOrden from './DiagnosticosOrden'
+import DetalleOrden from './DetalleOrden'
 import RecibirVehiculo from './RecibirVehiculo'
-import RecepcionOrden from './RecepcionOrden'
-import UbicacionOrden from './UbicacionOrden'
-import PagosOrden from './PagosOrden'
-import ResumenOrden from './ResumenOrden'
-import RefaccionesOrden from './RefaccionesOrden'
-import ServiciosOrden from './ServiciosOrden'
 import { useEffect, useState } from 'react'
 
 const ESTADOS = [
@@ -43,14 +37,8 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [revision, setRevision] = useState(0)
-  const [ordenServicios, setOrdenServicios] = useState(null)
-  const [ordenRefacciones, setOrdenRefacciones] = useState(null)
-  const [ordenResumen, setOrdenResumen] = useState(null)
-  const [ordenPagos, setOrdenPagos] = useState(null)
-  const [ordenDiagnosticos, setOrdenDiagnosticos] = useState(null)
   const [mostrarRecepcion, setMostrarRecepcion] = useState(false)
-  const [ordenRecepcion, setOrdenRecepcion] = useState(null)
-  const [ordenUbicacion, setOrdenUbicacion] = useState(ordenInicial || null)
+  const [detalle, setDetalle] = useState(ordenInicial ? { orden: ordenInicial, inicial: 'ubicacion' } : null)
   const permisos = sesion?.permisos_recepcion || { crear: false, consultar: false }
   const vinculada = idEdicion !== null && Boolean(ordenes.find((orden) => orden.id_orden === idEdicion)?.recepcion_id)
 
@@ -180,25 +168,7 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
       if (idEdicion === orden.id_orden) limpiarFormulario()
       setMensaje('Orden eliminada.')
 
-      if (ordenServicios?.id_orden === orden.id_orden) {
-        setOrdenServicios(null)
-      }
-      
-      if (ordenRefacciones?.id_orden === orden.id_orden) {
-        setOrdenRefacciones(null)
-      }
-
-      if (ordenResumen?.id_orden === orden.id_orden) {
-        setOrdenResumen(null)
-      }
-
-      if (ordenPagos?.id_orden === orden.id_orden) {
-        setOrdenPagos(null)
-      }
-      
-      if (ordenDiagnosticos?.id_orden === orden.id_orden) {
-        setOrdenDiagnosticos(null)
-      }
+      if (detalle?.orden.id_orden === orden.id_orden) setDetalle(null)
 
       recargar()
     } catch (err) {
@@ -211,13 +181,7 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
   const faltanCatalogos = vehiculos.length === 0
 
   function abrirPanel(tipo, orden) {
-  setOrdenServicios(tipo === 'servicios' ? orden : null)
-  setOrdenRefacciones(tipo === 'refacciones' ? orden : null)
-  setOrdenPagos(tipo === 'pagos' ? orden : null)
-  setOrdenResumen(tipo === 'resumen' ? orden : null)
-  setOrdenDiagnosticos(tipo === 'diagnosticos' ? orden : null)
-  setOrdenRecepcion(tipo === 'recepcion' ? orden : null)
-  setOrdenUbicacion(tipo === 'ubicacion' ? orden : null)
+    setDetalle({ orden, inicial: tipo })
   }
 
   return (
@@ -226,8 +190,8 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
 
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
-      {ordenUbicacion && permisos.consultar && <UbicacionOrden key={ordenUbicacion.id_orden} orden={ordenUbicacion}
-        solicitar={solicitar} permisos={permisos} onCerrar={() => setOrdenUbicacion(null)} />}
+      {detalle && <DetalleOrden key={`${detalle.orden.id_orden}-${detalle.inicial}`} orden={detalle.orden}
+        inicial={detalle.inicial} solicitar={solicitar} permisos={permisos} onCerrar={() => setDetalle(null)} />}
 
       <p>
         <button type="button" disabled={ocupado || cargando || faltanCatalogos || !permisos.crear || mostrarRecepcion}
@@ -367,7 +331,7 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
         </fieldset>
       </form>
 
-      {!cargando && ordenes.length === 0 && (
+      {!cargando && !error && ordenes.length === 0 && (
         <p>No hay órdenes registradas.</p>
       )}
 
@@ -396,26 +360,8 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
                 <td>{orden.motivo}</td>
                 <td>{orden.estado}</td>
                 <td>
-                    {permisos.consultar && <button type="button" disabled={ocupado || cargando}
-                      onClick={() => abrirPanel('ubicacion', orden)}>Ver ubicación e historial</button>}
-                    {permisos.consultar && <button type="button" disabled={ocupado || cargando}
-                      onClick={() => abrirPanel('recepcion', orden)}>Ver recepción</button>}
-                   {[
-                      ['servicios', 'Ver servicios'],
-                      ['refacciones', 'Ver refacciones'],
-                      ['pagos', 'Ver pagos'],
-                      ['resumen', 'Ver resumen'],
-                      ['diagnosticos', 'Ver diagnósticos'],
-                    ].map(([tipo, etiqueta]) => (
-                      <button
-                        key={tipo}
-                        type="button"
-                        disabled={ocupado || cargando}
-                        onClick={() => abrirPanel(tipo, orden)}
-                      >
-                        {etiqueta}
-                      </button>
-                    ))}
+                    <button type="button" disabled={ocupado || cargando}
+                      onClick={() => abrirPanel('resumen', orden)}>Abrir detalle</button>
 
                     <button
                         type="button"
@@ -438,54 +384,6 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
           </tbody>
         </table>
       )}
-      {ordenServicios && (
-        <ServiciosOrden
-            key={ordenServicios.id_orden}
-            orden={ordenServicios}
-            solicitar={solicitar}
-            onCerrar={() => setOrdenServicios(null)}
-        />
-     )}
-
-     {ordenRefacciones && (
-        <RefaccionesOrden
-            key={ordenRefacciones.id_orden}
-            orden={ordenRefacciones}
-            solicitar={solicitar}
-            onCerrar={() => setOrdenRefacciones(null)}
-        />
-     )}
-
-     {ordenResumen && (
-        <ResumenOrden
-            key={ordenResumen.id_orden}
-            orden={ordenResumen}
-            solicitar={solicitar}
-            onCerrar={() => setOrdenResumen(null)}
-        />
-     )}
-
-     {ordenPagos && (
-        <PagosOrden
-          key={ordenPagos.id_orden}
-          orden={ordenPagos}
-          solicitar={solicitar}
-          onCerrar={() => setOrdenPagos(null)}
-        />
-      )}
-
-      {ordenDiagnosticos && (
-        <DiagnosticosOrden
-          key={ordenDiagnosticos.id_orden}
-          orden={ordenDiagnosticos}
-          solicitar={solicitar}
-          onCerrar={() => setOrdenDiagnosticos(null)}
-        />
-      )}
-
-      {ordenRecepcion && <RecepcionOrden key={ordenRecepcion.id_orden} orden={ordenRecepcion}
-        solicitar={solicitar} permisos={permisos} onCerrar={() => setOrdenRecepcion(null)} />}
-
     </section>
   )
 }

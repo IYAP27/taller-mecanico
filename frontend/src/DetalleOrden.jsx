@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react'
+import DiagnosticosOrden from './DiagnosticosOrden'
+import RecepcionOrden from './RecepcionOrden'
+import UbicacionOrden from './UbicacionOrden'
+import PagosOrden from './PagosOrden'
+import ResumenOrden from './ResumenOrden'
+import RefaccionesOrden from './RefaccionesOrden'
+import ServiciosOrden from './ServiciosOrden'
+import PresupuestoOrden from './PresupuestoOrden'
+
+const SECCIONES = [
+  ['resumen', 'Resumen'], ['recepcion', 'Recepción'], ['ubicacion', 'Ubicación'],
+  ['diagnosticos', 'Diagnóstico'], ['presupuesto', 'Presupuesto'],
+  ['servicios', 'Servicios ejecutados'], ['refacciones', 'Refacciones asignadas'], ['pagos', 'Pagos'],
+]
+
+export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, permisos, onCerrar }) {
+  const [dato, setDato] = useState(null)
+  const [error, setError] = useState('')
+  const [revision, setRevision] = useState(0)
+  const [seccion, setSeccion] = useState(inicial)
+  const [sinGuardar, setSinGuardar] = useState(false)
+  useEffect(() => {
+    let activo = true
+    solicitar(`/api/ordenestrabajo/${orden.id_orden}/`)
+      .then((data) => { if (activo) setDato(data) })
+      .catch((err) => { if (activo) setError(err.message) })
+    return () => { activo = false }
+  }, [solicitar, orden.id_orden, revision])
+  function confirmarSalida() {
+    return !sinGuardar || window.confirm('Hay cambios de presupuesto sin guardar. ¿Descartarlos y salir de esta sección?')
+  }
+  function irA(key) {
+    if (key !== seccion && confirmarSalida()) setSeccion(key)
+  }
+  function cerrar() { if (confirmarSalida()) onCerrar() }
+  const props = { orden: dato, solicitar, permisos, onCerrar: () => irA('resumen') }
+  const protegida = ['recepcion', 'ubicacion', 'diagnosticos', 'presupuesto'].includes(seccion)
+  return <section className="orden-detalle" aria-label={`Detalle de orden ${orden.id_orden}`}>
+    <header><h2>Orden #{orden.id_orden}</h2><button type="button" onClick={cerrar}>Cerrar detalle</button></header>
+    {error && <p role="alert">{error}</p>}
+    <button type="button" onClick={() => { setError(''); setRevision((n) => n + 1) }}>Actualizar datos de la orden</button>
+    {!dato && !error && <p>Cargando orden…</p>}
+    {dato && <>
+      <p><strong>{dato.vehiculo_placas}</strong> · {dato.cliente_nombre} · Mecánico: {dato.mecanico_nombre || 'Sin asignar'}</p>
+      <p>Estado de reparación: <strong>{dato.estado}</strong> · Motivo: {dato.motivo}</p>
+      <nav className="orden-secciones" aria-label="Secciones de la orden">
+        {SECCIONES.map(([key, label]) => <button key={key} type="button" aria-pressed={seccion === key}
+          onClick={() => irA(key)}>{label}</button>)}
+      </nav>
+      {protegida && !permisos.consultar ? <p>Tu cuenta necesita permiso de consulta de recepción para esta sección.</p> : <>
+        {seccion === 'resumen' && <ResumenOrden {...props} onCerrar={cerrar} />}
+        {seccion === 'recepcion' && <RecepcionOrden {...props} mostrarUbicacion={false} />}
+        {seccion === 'ubicacion' && <UbicacionOrden {...props} />}
+        {seccion === 'diagnosticos' && <DiagnosticosOrden {...props} />}
+        {seccion === 'presupuesto' && <PresupuestoOrden {...props} onCambios={setSinGuardar} />}
+        {seccion === 'servicios' && <ServiciosOrden {...props} />}
+        {seccion === 'refacciones' && <RefaccionesOrden {...props} />}
+        {seccion === 'pagos' && <PagosOrden {...props} />}
+      </>}
+    </>}
+  </section>
+}

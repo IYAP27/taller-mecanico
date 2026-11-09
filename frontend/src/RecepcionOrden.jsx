@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import UbicacionOrden from './UbicacionOrden'
 
-export default function RecepcionOrden({ orden, solicitar, permisos, onCerrar }) {
+export default function RecepcionOrden({ orden, solicitar, permisos, onCerrar, mostrarUbicacion = true }) {
   const [carga, setCarga] = useState({ estado: 'cargando', dato: null, error: '' })
   const [erroresFotos, setErroresFotos] = useState({})
 
@@ -51,7 +51,7 @@ export default function RecepcionOrden({ orden, solicitar, permisos, onCerrar })
           )}
         </>
       )}
-      {carga.estado === 'correcta' && <UbicacionOrden orden={orden} solicitar={solicitar} permisos={permisos} />}
+      {mostrarUbicacion && carga.estado === 'correcta' && <UbicacionOrden orden={orden} solicitar={solicitar} permisos={permisos} />}
     </section>
   )
 }

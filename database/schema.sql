@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 8rYfv3UQlcKaM8uIxW4nlCIc4uveaduNTRUb7vgmPfa0v4G5cUgx7vQSX2KizBW
+\restrict m8T52hz7IJMrVjIKDfjRnaAJK3gWgjSL8WAlcWQhSOFq353UfWT4GEMcfjvEIaJ
 
 -- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
 -- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
@@ -437,6 +437,39 @@ ALTER TABLE public.compras ALTER COLUMN id_compra ADD GENERATED ALWAYS AS IDENTI
 
 
 --
+-- Name: decisionespresupuesto; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.decisionespresupuesto (
+    id_decision integer NOT NULL,
+    id_presupuesto integer NOT NULL,
+    decision character varying(10) NOT NULL,
+    persona character varying(150) NOT NULL,
+    medio character varying(12) NOT NULL,
+    observacion character varying(1000) DEFAULT ''::character varying NOT NULL,
+    fecha timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    usuario_comunica integer NOT NULL,
+    CONSTRAINT decisionespresupuesto_decision_check CHECK (((decision)::text = ANY ((ARRAY['Autorizado'::character varying, 'Rechazado'::character varying])::text[]))),
+    CONSTRAINT decisionespresupuesto_medio_check CHECK (((medio)::text = ANY ((ARRAY['telefono'::character varying, 'whatsapp'::character varying, 'presencial'::character varying])::text[]))),
+    CONSTRAINT decisionespresupuesto_persona_check CHECK ((length(btrim((persona)::text)) > 0))
+);
+
+
+--
+-- Name: decisionespresupuesto_id_decision_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.decisionespresupuesto ALTER COLUMN id_decision ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.decisionespresupuesto_id_decision_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: detallecompra; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -502,7 +535,10 @@ CREATE TABLE public.diagnosticos (
     id_diagnostico integer NOT NULL,
     id_orden integer NOT NULL,
     fecha date NOT NULL,
-    descripcion character varying(200) NOT NULL
+    descripcion character varying(5000) NOT NULL,
+    trabajo_recomendado character varying(5000) DEFAULT ''::character varying NOT NULL,
+    registrado_en timestamp with time zone,
+    usuario integer
 );
 
 
@@ -610,6 +646,38 @@ CREATE TABLE public.django_session (
     session_key character varying(40) NOT NULL,
     session_data text NOT NULL,
     expire_date timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: eventospresupuesto; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.eventospresupuesto (
+    id_evento integer NOT NULL,
+    id_presupuesto integer NOT NULL,
+    tipo character varying(16) NOT NULL,
+    estado_anterior character varying(32) DEFAULT ''::character varying NOT NULL,
+    estado_nuevo character varying(32) NOT NULL,
+    fecha timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    usuario integer NOT NULL,
+    detalle jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT eventospresupuesto_detalle_check CHECK ((jsonb_typeof(detalle) = 'object'::text)),
+    CONSTRAINT eventospresupuesto_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['creado'::character varying, 'actualizado'::character varying, 'emitido'::character varying, 'autorizado'::character varying, 'rechazado'::character varying, 'sustituido'::character varying])::text[])))
+);
+
+
+--
+-- Name: eventospresupuesto_id_evento_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.eventospresupuesto ALTER COLUMN id_evento ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.eventospresupuesto_id_evento_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -757,6 +825,87 @@ CREATE TABLE public.pagos (
 
 ALTER TABLE public.pagos ALTER COLUMN id_pago ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME public.pagos_id_pago_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: partidaspresupuesto; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.partidaspresupuesto (
+    id_partida integer NOT NULL,
+    id_presupuesto integer NOT NULL,
+    posicion integer NOT NULL,
+    tipo character varying(10) NOT NULL,
+    id_servicio integer,
+    id_refaccion integer,
+    codigo character varying(30) DEFAULT ''::character varying NOT NULL,
+    descripcion character varying(1000) NOT NULL,
+    cantidad integer NOT NULL,
+    precio_unitario numeric(10,2) NOT NULL,
+    subtotal numeric(24,2) NOT NULL,
+    compatibilidad jsonb,
+    CONSTRAINT partidaspresupuesto_cantidad_check CHECK ((cantidad > 0)),
+    CONSTRAINT partidaspresupuesto_check CHECK ((subtotal = ((cantidad)::numeric * precio_unitario))),
+    CONSTRAINT partidaspresupuesto_check1 CHECK (((((tipo)::text = 'servicio'::text) AND (id_servicio IS NOT NULL) AND (id_refaccion IS NULL) AND (compatibilidad IS NULL)) OR (((tipo)::text = 'refaccion'::text) AND (id_refaccion IS NOT NULL) AND (id_servicio IS NULL) AND (jsonb_typeof(compatibilidad) = 'object'::text) AND (compatibilidad IS NOT NULL)))),
+    CONSTRAINT partidaspresupuesto_descripcion_check CHECK ((length(btrim((descripcion)::text)) > 0)),
+    CONSTRAINT partidaspresupuesto_posicion_check CHECK ((posicion > 0)),
+    CONSTRAINT partidaspresupuesto_precio_unitario_check CHECK ((precio_unitario >= (0)::numeric)),
+    CONSTRAINT partidaspresupuesto_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['servicio'::character varying, 'refaccion'::character varying])::text[])))
+);
+
+
+--
+-- Name: partidaspresupuesto_id_partida_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.partidaspresupuesto ALTER COLUMN id_partida ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.partidaspresupuesto_id_partida_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: presupuestos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.presupuestos (
+    id_presupuesto integer NOT NULL,
+    id_orden integer NOT NULL,
+    version integer NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    estado character varying(32) DEFAULT 'Borrador'::character varying NOT NULL,
+    creado_en timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    creado_por integer NOT NULL,
+    emitido_en timestamp with time zone,
+    emitido_por integer,
+    origen integer,
+    total numeric(24,2) DEFAULT 0 NOT NULL,
+    contexto jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT presupuestos_check CHECK (((((estado)::text = 'Borrador'::text) AND (emitido_en IS NULL) AND (emitido_por IS NULL)) OR (((estado)::text <> 'Borrador'::text) AND (emitido_en IS NOT NULL) AND (emitido_por IS NOT NULL)))),
+    CONSTRAINT presupuestos_contexto_check CHECK ((jsonb_typeof(contexto) = 'object'::text)),
+    CONSTRAINT presupuestos_estado_check CHECK (((estado)::text = ANY ((ARRAY['Borrador'::character varying, 'Pendiente de autorización'::character varying, 'Autorizado'::character varying, 'Rechazado'::character varying, 'Sustituido'::character varying])::text[]))),
+    CONSTRAINT presupuestos_revision_check CHECK ((revision > 0)),
+    CONSTRAINT presupuestos_total_check CHECK ((total >= (0)::numeric)),
+    CONSTRAINT presupuestos_version_check CHECK ((version > 0))
+);
+
+
+--
+-- Name: presupuestos_id_presupuesto_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.presupuestos ALTER COLUMN id_presupuesto ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.presupuestos_id_presupuesto_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -1147,6 +1296,22 @@ ALTER TABLE ONLY public.compras
 
 
 --
+-- Name: decisionespresupuesto decisionespresupuesto_id_presupuesto_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.decisionespresupuesto
+    ADD CONSTRAINT decisionespresupuesto_id_presupuesto_key UNIQUE (id_presupuesto);
+
+
+--
+-- Name: decisionespresupuesto decisionespresupuesto_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.decisionespresupuesto
+    ADD CONSTRAINT decisionespresupuesto_pkey PRIMARY KEY (id_decision);
+
+
+--
 -- Name: detallecompra detallecompra_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1211,6 +1376,14 @@ ALTER TABLE ONLY public.django_session
 
 
 --
+-- Name: eventospresupuesto eventospresupuesto_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eventospresupuesto
+    ADD CONSTRAINT eventospresupuesto_pkey PRIMARY KEY (id_evento);
+
+
+--
 -- Name: fotosrecepcion fotosrecepcion_clave_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1264,6 +1437,54 @@ ALTER TABLE ONLY public.ordenestrabajo
 
 ALTER TABLE ONLY public.pagos
     ADD CONSTRAINT pagos_pkey PRIMARY KEY (id_pago);
+
+
+--
+-- Name: partidaspresupuesto partidaspresupuesto_id_presupuesto_id_refaccion_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.partidaspresupuesto
+    ADD CONSTRAINT partidaspresupuesto_id_presupuesto_id_refaccion_key UNIQUE (id_presupuesto, id_refaccion);
+
+
+--
+-- Name: partidaspresupuesto partidaspresupuesto_id_presupuesto_id_servicio_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.partidaspresupuesto
+    ADD CONSTRAINT partidaspresupuesto_id_presupuesto_id_servicio_key UNIQUE (id_presupuesto, id_servicio);
+
+
+--
+-- Name: partidaspresupuesto partidaspresupuesto_id_presupuesto_posicion_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.partidaspresupuesto
+    ADD CONSTRAINT partidaspresupuesto_id_presupuesto_posicion_key UNIQUE (id_presupuesto, posicion);
+
+
+--
+-- Name: partidaspresupuesto partidaspresupuesto_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.partidaspresupuesto
+    ADD CONSTRAINT partidaspresupuesto_pkey PRIMARY KEY (id_partida);
+
+
+--
+-- Name: presupuestos presupuestos_id_orden_version_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.presupuestos
+    ADD CONSTRAINT presupuestos_id_orden_version_key UNIQUE (id_orden, version);
+
+
+--
+-- Name: presupuestos presupuestos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.presupuestos
+    ADD CONSTRAINT presupuestos_pkey PRIMARY KEY (id_presupuesto);
 
 
 --
@@ -1487,6 +1708,27 @@ CREATE INDEX auth_user_username_6821ab7c_like ON public.auth_user USING btree (u
 
 
 --
+-- Name: decisiones_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX decisiones_usuario_idx ON public.decisionespresupuesto USING btree (usuario_comunica);
+
+
+--
+-- Name: diagnosticos_orden_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diagnosticos_orden_idx ON public.diagnosticos USING btree (id_orden);
+
+
+--
+-- Name: diagnosticos_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX diagnosticos_usuario_idx ON public.diagnosticos USING btree (usuario);
+
+
+--
 -- Name: django_admin_log_content_type_id_c4bce8eb; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1512,6 +1754,20 @@ CREATE INDEX django_session_expire_date_a5c62663 ON public.django_session USING 
 --
 
 CREATE INDEX django_session_session_key_c0390e0f_like ON public.django_session USING btree (session_key varchar_pattern_ops);
+
+
+--
+-- Name: eventos_presupuesto_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX eventos_presupuesto_idx ON public.eventospresupuesto USING btree (id_presupuesto, id_evento);
+
+
+--
+-- Name: eventos_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX eventos_usuario_idx ON public.eventospresupuesto USING btree (usuario);
 
 
 --
@@ -1547,6 +1803,55 @@ CREATE INDEX movimientos_origen_idx ON public.movimientosvehiculo USING btree (o
 --
 
 CREATE INDEX movimientos_usuario_idx ON public.movimientosvehiculo USING btree (usuario);
+
+
+--
+-- Name: partidas_refaccion_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX partidas_refaccion_idx ON public.partidaspresupuesto USING btree (id_refaccion);
+
+
+--
+-- Name: partidas_servicio_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX partidas_servicio_idx ON public.partidaspresupuesto USING btree (id_servicio);
+
+
+--
+-- Name: presupuestos_creador_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX presupuestos_creador_idx ON public.presupuestos USING btree (creado_por);
+
+
+--
+-- Name: presupuestos_emisor_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX presupuestos_emisor_idx ON public.presupuestos USING btree (emitido_por);
+
+
+--
+-- Name: presupuestos_origen_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX presupuestos_origen_idx ON public.presupuestos USING btree (origen);
+
+
+--
+-- Name: presupuestos_un_borrador; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX presupuestos_un_borrador ON public.presupuestos USING btree (id_orden) WHERE ((estado)::text = 'Borrador'::text);
+
+
+--
+-- Name: presupuestos_un_vigente; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX presupuestos_un_vigente ON public.presupuestos USING btree (id_orden) WHERE ((estado)::text = ANY ((ARRAY['Pendiente de autorización'::character varying, 'Autorizado'::character varying, 'Rechazado'::character varying])::text[]));
 
 
 --
@@ -1700,6 +2005,22 @@ ALTER TABLE ONLY public.compras
 
 
 --
+-- Name: decisionespresupuesto decisionespresupuesto_id_presupuesto_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.decisionespresupuesto
+    ADD CONSTRAINT decisionespresupuesto_id_presupuesto_fkey FOREIGN KEY (id_presupuesto) REFERENCES public.presupuestos(id_presupuesto);
+
+
+--
+-- Name: decisionespresupuesto decisionespresupuesto_usuario_comunica_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.decisionespresupuesto
+    ADD CONSTRAINT decisionespresupuesto_usuario_comunica_fkey FOREIGN KEY (usuario_comunica) REFERENCES public.auth_user(id);
+
+
+--
 -- Name: detallecompra detallecompra_id_compra_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1740,6 +2061,14 @@ ALTER TABLE ONLY public.diagnosticos
 
 
 --
+-- Name: diagnosticos diagnosticos_usuario_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.diagnosticos
+    ADD CONSTRAINT diagnosticos_usuario_fkey FOREIGN KEY (usuario) REFERENCES public.auth_user(id);
+
+
+--
 -- Name: django_admin_log django_admin_log_content_type_id_c4bce8eb_fk_django_co; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1753,6 +2082,22 @@ ALTER TABLE ONLY public.django_admin_log
 
 ALTER TABLE ONLY public.django_admin_log
     ADD CONSTRAINT django_admin_log_user_id_c564eba6_fk_auth_user_id FOREIGN KEY (user_id) REFERENCES public.auth_user(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: eventospresupuesto eventospresupuesto_id_presupuesto_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eventospresupuesto
+    ADD CONSTRAINT eventospresupuesto_id_presupuesto_fkey FOREIGN KEY (id_presupuesto) REFERENCES public.presupuestos(id_presupuesto);
+
+
+--
+-- Name: eventospresupuesto eventospresupuesto_usuario_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eventospresupuesto
+    ADD CONSTRAINT eventospresupuesto_usuario_fkey FOREIGN KEY (usuario) REFERENCES public.auth_user(id);
 
 
 --
@@ -1817,6 +2162,62 @@ ALTER TABLE ONLY public.ordenestrabajo
 
 ALTER TABLE ONLY public.pagos
     ADD CONSTRAINT pagos_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: partidaspresupuesto partidaspresupuesto_id_presupuesto_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.partidaspresupuesto
+    ADD CONSTRAINT partidaspresupuesto_id_presupuesto_fkey FOREIGN KEY (id_presupuesto) REFERENCES public.presupuestos(id_presupuesto);
+
+
+--
+-- Name: partidaspresupuesto partidaspresupuesto_id_refaccion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.partidaspresupuesto
+    ADD CONSTRAINT partidaspresupuesto_id_refaccion_fkey FOREIGN KEY (id_refaccion) REFERENCES public.refacciones(id_refaccion);
+
+
+--
+-- Name: partidaspresupuesto partidaspresupuesto_id_servicio_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.partidaspresupuesto
+    ADD CONSTRAINT partidaspresupuesto_id_servicio_fkey FOREIGN KEY (id_servicio) REFERENCES public.servicios(id_servicio);
+
+
+--
+-- Name: presupuestos presupuestos_creado_por_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.presupuestos
+    ADD CONSTRAINT presupuestos_creado_por_fkey FOREIGN KEY (creado_por) REFERENCES public.auth_user(id);
+
+
+--
+-- Name: presupuestos presupuestos_emitido_por_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.presupuestos
+    ADD CONSTRAINT presupuestos_emitido_por_fkey FOREIGN KEY (emitido_por) REFERENCES public.auth_user(id);
+
+
+--
+-- Name: presupuestos presupuestos_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.presupuestos
+    ADD CONSTRAINT presupuestos_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: presupuestos presupuestos_origen_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.presupuestos
+    ADD CONSTRAINT presupuestos_origen_fkey FOREIGN KEY (origen) REFERENCES public.presupuestos(id_presupuesto);
 
 
 --
@@ -1935,5 +2336,5 @@ ALTER TABLE ONLY public.vehiculos
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 8rYfv3UQlcKaM8uIxW4nlCIc4uveaduNTRUb7vgmPfa0v4G5cUgx7vQSX2KizBW
+\unrestrict m8T52hz7IJMrVjIKDfjRnaAJK3gWgjSL8WAlcWQhSOFq353UfWT4GEMcfjvEIaJ
 
