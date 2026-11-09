@@ -13,24 +13,27 @@ export default function Clientes({ solicitar }) {
   const [clientes, setClientes] = useState([])
   const [datos, setDatos] = useState({ ...VACIO })
   const [id, setId] = useState(null)
-  const [cargando, setCargando] = useState(true)
+  const [carga, setCarga] = useState({ estado: 'cargando', error: '' })
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [revision, setRevision] = useState(0)
+  const cargando = carga.estado === 'cargando'
 
   useEffect(() => {
     let activo = true
 
     solicitar('/api/clientes/')
       .then((resultado) => {
-        if (activo) setClientes(resultado)
+        if (!activo) return
+        if (!Array.isArray(resultado)) {
+          throw new Error('El servidor no devolvió una lista de clientes válida.')
+        }
+        setClientes(resultado)
+        setCarga({ estado: 'correcta', error: '' })
       })
       .catch((error) => {
-        if (activo) setError(error.message)
-      })
-      .finally(() => {
-        if (activo) setCargando(false)
+        if (activo) setCarga({ estado: 'error', error: error.message })
       })
 
     return () => {
@@ -41,6 +44,11 @@ export default function Clientes({ solicitar }) {
   function limpiar() {
     setId(null)
     setDatos({ ...VACIO })
+  }
+
+  function recargar() {
+    setCarga({ estado: 'cargando', error: '' })
+    setRevision((valor) => valor + 1)
   }
 
   function cambiar(evento) {
@@ -92,8 +100,7 @@ export default function Clientes({ solicitar }) {
 
       setMensaje(id === null ? 'Cliente registrado.' : 'Cliente actualizado.')
       limpiar()
-      setCargando(true)
-      setRevision((valor) => valor + 1)
+      recargar()
     } catch (error) {
       setError(error.message)
     } finally {
@@ -121,8 +128,7 @@ export default function Clientes({ solicitar }) {
       if (id === cliente.id_cliente) limpiar()
 
       setMensaje('Cliente eliminado.')
-      setCargando(true)
-      setRevision((valor) => valor + 1)
+      recargar()
     } catch (error) {
       setError(error.message)
     } finally {
@@ -247,51 +253,73 @@ export default function Clientes({ solicitar }) {
         </fieldset>
       </form>
 
-      {cargando ? (
-        <p>Cargando clientes…</p>
-      ) : clientes.length === 0 ? (
-        <p>No hay clientes registrados.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Nombre</th>
-              <th>Apellidos</th>
-              <th>Teléfono</th>
-              <th>Correo</th>
-              <th>Domicilio</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {clientes.map((cliente) => (
-              <tr key={cliente.id_cliente}>
-                <td>{cliente.id_cliente}</td>
-                <td>{cliente.nombre}</td>
-                <td>{cliente.apellidos || 'Sin apellidos'}</td>
-                <td>
-                  {cliente.telefono}
-                  {cliente.telefono_alternativo && <div>Alternativo: {cliente.telefono_alternativo}</div>}
-                </td>
-                <td>{cliente.correo || 'Sin correo'}</td>
-                <td>{[
-                  cliente.calle_numero, cliente.colonia, cliente.municipio, cliente.estado,
-                  cliente.codigo_postal && `C.P. ${cliente.codigo_postal}`,
-                ].filter(Boolean).join(', ') || 'Sin domicilio'}</td>
-                <td>
-                  <button disabled={ocupado} onClick={() => editar(cliente)}>
-                    Editar
-                  </button>
-                  <button disabled={ocupado} onClick={() => eliminar(cliente)}>
-                    Eliminar
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <ListaClientes
+        estado={carga.estado}
+        error={carga.error}
+        clientes={clientes}
+        ocupado={ocupado}
+        onReintentar={recargar}
+        onEditar={editar}
+        onEliminar={eliminar}
+      />
     </section>
+  )
+}
+
+export function ListaClientes({ estado, error, clientes, ocupado, onReintentar, onEditar, onEliminar }) {
+  if (estado === 'cargando') return <p>Cargando clientes…</p>
+
+  if (estado === 'error') {
+    return (
+      <div>
+        <p role="alert">No se pudo cargar la lista de clientes. {error}</p>
+        <button type="button" onClick={onReintentar} disabled={ocupado}>Reintentar</button>
+      </div>
+    )
+  }
+
+  if (estado !== 'correcta') return null
+  if (clientes.length === 0) return <p>No hay clientes registrados.</p>
+
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nombre</th>
+          <th>Apellidos</th>
+          <th>Teléfono</th>
+          <th>Correo</th>
+          <th>Domicilio</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {clientes.map((cliente) => (
+          <tr key={cliente.id_cliente}>
+            <td>{cliente.id_cliente}</td>
+            <td>{cliente.nombre}</td>
+            <td>{cliente.apellidos || 'Sin apellidos'}</td>
+            <td>
+              {cliente.telefono}
+              {cliente.telefono_alternativo && <div>Alternativo: {cliente.telefono_alternativo}</div>}
+            </td>
+            <td>{cliente.correo || 'Sin correo'}</td>
+            <td>{[
+              cliente.calle_numero, cliente.colonia, cliente.municipio, cliente.estado,
+              cliente.codigo_postal && `C.P. ${cliente.codigo_postal}`,
+            ].filter(Boolean).join(', ') || 'Sin domicilio'}</td>
+            <td>
+              <button disabled={ocupado} onClick={() => onEditar(cliente)}>
+                Editar
+              </button>
+              <button disabled={ocupado} onClick={() => onEliminar(cliente)}>
+                Eliminar
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

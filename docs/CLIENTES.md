@@ -134,13 +134,20 @@ Desde `frontend/`:
 
 ```bash
 ./node_modules/.bin/eslint src/Clientes.jsx
+npm run test:clientes
 npm run build
 ```
 
+Además de las ocho pruebas DRF, se verificó por HTTP real, a través de Vite, el
+login con una cuenta ficticia, la lista y el alta/consulta/edición de un cliente
+ficticio. Se eliminaron la cuenta, el cliente y su sesión. El
+[informe del incidente HTTP 500](INCIDENTE_CLIENTES_500.md) registra el diagnóstico
+y los resultados, incluidas cinco pruebas de renderizado de los estados de carga.
+
 Quedan pendientes una prueba interactiva del formulario en navegador y pruebas
-de login real y concurrencia. Los tests usan DRF sin servidor HTTP y no prueban
-por sí solos el flujo de cookies/CSRF del navegador. Recepción y fotografías no
-se implementaron.
+de concurrencia. Las ocho pruebas DRF usan autenticación en memoria; la
+verificación HTTP adicional sí utiliza cookies y CSRF contra el servidor. No se
+usaron credenciales de personas reales. Recepción y fotografías no se implementaron.
 
 ## Iniciar contra pruebas
 

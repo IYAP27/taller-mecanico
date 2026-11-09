@@ -105,6 +105,27 @@ No se iniciaron ni detuvieron servicios durante esta mejora. No hay despliegue d
 configurado: `DEBUG`, hosts, HTTPS y gestión de secretos requieren revisión antes
 de publicar el sistema.
 
+## Si Clientes devuelve HTTP 500
+
+En esta revisión, `manage.py runserver` sin `--settings` sigue seleccionando la
+configuración original. El incidente de Clientes se debió a un backend ya
+iniciado con `config.settings`, mientras Vite mostraba el formulario nuevo.
+El traceback indicaba `UndefinedColumn` (`42703`) por `clientes.apellidos`.
+
+Detener únicamente el backend de este proyecto en su terminal y arrancarlo con
+el comando de pruebas de arriba; conservar Vite y la base original. No aplicar
+el SQL a la original para solucionar ese desajuste. Después, recargar la página
+e iniciar sesión otra vez: las cookies de pruebas son distintas de las
+originales. Consultar [el diagnóstico y la verificación HTTP](docs/INCIDENTE_CLIENTES_500.md).
+
+La lista muestra el error y permite reintentar si una solicitud falla. El mensaje
+de lista vacía aparece únicamente después de una consulta exitosa sin resultados.
+Las cinco pruebas de renderizado se ejecutan desde la raíz con:
+
+```bash
+npm --prefix frontend run test:clientes
+```
+
 ## Esquema y recuperación
 
 Los 15 modelos del negocio tienen `managed=False`: `migrate` no reconstruye sus
