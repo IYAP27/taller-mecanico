@@ -1,8 +1,8 @@
 # Gestión de taller mecánico
 
 Aplicación con React/Vite, Django/DRF y PostgreSQL. Incluye respaldo, configuración
-de pruebas, la ampliación de clientes y la recepción de vehículos con fotografías
-privadas. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
+de pruebas, clientes ampliados, recepción con fotos privadas y áreas/ubicación
+física de vehículos. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
 la base original conserva su esquema y sus datos anteriores.
 
 ## Estructura
@@ -10,7 +10,8 @@ la base original conserva su esquema y sus datos anteriores.
 - `backend/config/`: configuración, rutas y puntos de entrada Django.
 - `backend/taller/`: modelos, serializadores, API, autenticación e inventario.
 - `frontend/src/`: módulos React; `App.jsx` administra navegación y sesión.
-- `database/schema.sql`: esquema de referencia previo a las mejoras, sin datos ni propietarios.
+- `database/schema.sql`: referencia actual exportada de la copia de pruebas, sin datos ni propietarios.
+- `database/schema_baseline.sql`: referencia histórica inicial, conservada sin cambios.
 - `database/changes/`: cambios SQL transaccionales que se aplican a la copia de pruebas.
 - `scripts/`: preparación y verificación de una copia de pruebas.
 - `docs/`: procedimiento de recuperación e informe de la restauración realizada.
@@ -99,7 +100,7 @@ no crea bases ni tablas al importar la configuración.
 
 ## Compatibilidad con la base original
 
-Esta revisión requiere los cambios `001` (clientes) y `002` (recepción). Usar siempre
+Esta revisión requiere `001` (clientes), `002` (recepción) y `003` (áreas/ubicación). Usar siempre
 `--settings=config.settings_test` al iniciarla: la base original aún tiene el
 esquema previo. El arranque con `config.settings` corresponde a la revisión
 anterior del código. No se debe aplicar el SQL nuevo a la base original.
@@ -142,7 +143,8 @@ el script SQL, las guardas de destino y las pruebas que usan datos ficticios.
 
 Consultar también [el procedimiento de respaldo y restauración](docs/RESPALDO_Y_PRUEBAS.md)
 y [el informe histórico de verificación](docs/VERIFICACION_RESTAURACION.md). Las
-pruebas completas de inventario y concurrencia siguen pendientes.
+pruebas completas de inventario y carga global siguen pendientes; la concurrencia
+de ubicaciones se verifica en la etapa de áreas.
 
 ## Recepción de vehículos
 
@@ -159,3 +161,28 @@ página para actualizar los permisos de la sesión.
 Las fotos están en `backend/private_media/`, excluidas de Git y sin acceso público.
 El respaldo PostgreSQL no contiene sus bytes: respaldar esa carpeta por separado,
 con acceso restringido y junto a una instantánea compatible de la base.
+
+## Áreas y ubicación física
+
+En **Áreas del taller** configurar los espacios reales, su capacidad y actividad.
+No se sembraron áreas de ejemplo. La vista muestra ocupación, lugares disponibles,
+vehículos presentes y **Abrir orden**; los ingresos sin área aparecen por separado.
+
+Desde **Recibir vehículo** puede elegirse un área opcional. Desde la orden o su
+recepción, **Ver ubicación e historial** permite trasladar, dejar sin área o
+registrar la salida física. Terminar o cancelar una reparación no libera el lugar.
+Se reutilizan los permisos del grupo **Recepción** y de superusuarios.
+
+Consultar [Áreas y movimientos](docs/AREAS_Y_UBICACIONES.md) para reglas,
+concurrencia y pruebas. Se conserva `managed=False`; no ejecutar migraciones.
+Para actualizar la referencia del esquema tras futuros SQL revisados:
+
+```bash
+backend/.venv/bin/python -B scripts/export_test_schema.py
+```
+
+Ese comando usa exclusivamente `.env.pruebas`, solo exporta esquema y revisa
+secretos. `schema.sql` es una referencia de consulta; para actualizar una copia
+existente usar los incrementales que le falten, nunca cargar la referencia
+completa encima de sus datos. La secuencia histórica parte de
+`schema_baseline.sql`; los respaldos recuperables incluyen también datos y fotos.

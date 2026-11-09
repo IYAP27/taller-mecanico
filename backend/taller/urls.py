@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 from .recepciones import ReceptionViewSet, ReceptionPhotoContent
+from .ubicaciones import AreaViewSet
 
 from .auth_views import (
     sesion,
@@ -29,6 +30,7 @@ from .views import (
 
 router = DefaultRouter()
 router.register("recepciones", ReceptionViewSet, basename="recepcion")
+router.register("areas", AreaViewSet, basename="area")
 
 router.register(
     "clientes",

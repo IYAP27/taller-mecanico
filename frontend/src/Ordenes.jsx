@@ -1,6 +1,7 @@
 import DiagnosticosOrden from './DiagnosticosOrden'
 import RecibirVehiculo from './RecibirVehiculo'
 import RecepcionOrden from './RecepcionOrden'
+import UbicacionOrden from './UbicacionOrden'
 import PagosOrden from './PagosOrden'
 import ResumenOrden from './ResumenOrden'
 import RefaccionesOrden from './RefaccionesOrden'
@@ -31,7 +32,7 @@ function formularioInicial() {
   }
 }
 
-export default function Ordenes({ solicitar, sesion }) {
+export default function Ordenes({ solicitar, sesion, ordenInicial }) {
   const [ordenes, setOrdenes] = useState([])
   const [vehiculos, setVehiculos] = useState([])
   const [mecanicos, setMecanicos] = useState([])
@@ -49,6 +50,7 @@ export default function Ordenes({ solicitar, sesion }) {
   const [ordenDiagnosticos, setOrdenDiagnosticos] = useState(null)
   const [mostrarRecepcion, setMostrarRecepcion] = useState(false)
   const [ordenRecepcion, setOrdenRecepcion] = useState(null)
+  const [ordenUbicacion, setOrdenUbicacion] = useState(ordenInicial || null)
   const permisos = sesion?.permisos_recepcion || { crear: false, consultar: false }
   const vinculada = idEdicion !== null && Boolean(ordenes.find((orden) => orden.id_orden === idEdicion)?.recepcion_id)
 
@@ -215,6 +217,7 @@ export default function Ordenes({ solicitar, sesion }) {
   setOrdenResumen(tipo === 'resumen' ? orden : null)
   setOrdenDiagnosticos(tipo === 'diagnosticos' ? orden : null)
   setOrdenRecepcion(tipo === 'recepcion' ? orden : null)
+  setOrdenUbicacion(tipo === 'ubicacion' ? orden : null)
   }
 
   return (
@@ -223,6 +226,8 @@ export default function Ordenes({ solicitar, sesion }) {
 
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
+      {ordenUbicacion && permisos.consultar && <UbicacionOrden key={ordenUbicacion.id_orden} orden={ordenUbicacion}
+        solicitar={solicitar} permisos={permisos} onCerrar={() => setOrdenUbicacion(null)} />}
 
       <p>
         <button type="button" disabled={ocupado || cargando || faltanCatalogos || !permisos.crear || mostrarRecepcion}
@@ -392,6 +397,8 @@ export default function Ordenes({ solicitar, sesion }) {
                 <td>{orden.estado}</td>
                 <td>
                     {permisos.consultar && <button type="button" disabled={ocupado || cargando}
+                      onClick={() => abrirPanel('ubicacion', orden)}>Ver ubicación e historial</button>}
+                    {permisos.consultar && <button type="button" disabled={ocupado || cargando}
                       onClick={() => abrirPanel('recepcion', orden)}>Ver recepción</button>}
                    {[
                       ['servicios', 'Ver servicios'],
@@ -477,7 +484,7 @@ export default function Ordenes({ solicitar, sesion }) {
       )}
 
       {ordenRecepcion && <RecepcionOrden key={ordenRecepcion.id_orden} orden={ordenRecepcion}
-        solicitar={solicitar} onCerrar={() => setOrdenRecepcion(null)} />}
+        solicitar={solicitar} permisos={permisos} onCerrar={() => setOrdenRecepcion(null)} />}
 
     </section>
   )

@@ -10,6 +10,8 @@ from rest_framework.decorators import action
 from django.db.models.functions import Coalesce
 from .inventario import InventarioProtegidoMixin
 from .recepcion_permissions import CanViewReception, verify_test_database
+from .recepcion_permissions import CanAddReception
+from .ubicacion_service import lock_yard, register_movement, preserve_order_vehicle
 
 from .models import Clientes, Servicios, Mecanicos, Vehiculos, Proveedores, Categoriasrefacciones, Refacciones, Ordenestrabajo, Detalleorden, Refaccionesorden, Pagos, Compras, Detallecompra, Citas, Diagnosticos
 
@@ -258,6 +260,40 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, viewsets.ModelViewSet):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
 
+    def perform_update(self, serializer):
+        from django.db import transaction
+        with transaction.atomic():
+            lock_yard()
+            fresh = Ordenestrabajo.objects.select_for_update().get(pk=serializer.instance.pk)
+            if "id_vehiculo" in serializer.validated_data:
+                preserve_order_vehicle(fresh,serializer.validated_data["id_vehiculo"])
+            serializer.instance = fresh
+            serializer.save()
+
+    @action(detail=True,methods=["get"],url_path="ubicacion",
+            permission_classes=[IsAuthenticated,CanViewReception])
+    def ubicacion(self, request, pk=None):
+        from django.db import transaction
+        from .ubicaciones import location_snapshot
+        with transaction.atomic():
+            lock_yard()
+            order = self.get_object()
+            return Response(location_snapshot(order.pk))
+
+    @action(detail=True,methods=["post"],url_path="mover",
+            permission_classes=[IsAuthenticated,CanAddReception])
+    def mover(self, request, pk=None):
+        from django.db import transaction
+        from .ubicaciones import MovementRequestSerializer, location_snapshot
+        serializer = MovementRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            lock_yard()
+            order = self.get_object()
+            values = serializer.validated_data
+            register_movement(order.pk,request.user,values["accion"],values.get("id_area"),values["observacion"])
+            return Response(location_snapshot(order.pk),status=201)
+
     def destroy(self, request, *args, **kwargs):
         try:
             return super().destroy(request, *args, **kwargs)
@@ -267,7 +303,7 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, viewsets.ModelViewSet):
                     "detail": (
                         "No se puede eliminar una orden que tiene "
                         "servicios, refacciones, pagos o diagnósticos "
-                        "asociados o una recepción registrada."
+                        "asociados, una recepción o historial de ubicación."
                     )
                 },
                 status=status.HTTP_409_CONFLICT,

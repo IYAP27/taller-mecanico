@@ -21,7 +21,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Recepciones, FotosRecepcion, Vehiculos, Ordenestrabajo
+from .models import Recepciones, FotosRecepcion, Vehiculos, Ordenestrabajo, AreasTaller
+from .ubicacion_service import register_movement
 from .recepcion_files import prepare_photo, create_journal, clear_journal, compensate
 from .recepcion_permissions import CanAddReception, CanViewReception, verify_test_database
 from .recepcion_storage import validate_key
@@ -32,6 +33,7 @@ logger = logging.getLogger(__name__)
 
 class ReceptionCreateSerializer(serializers.Serializer):
     id_vehiculo = serializers.PrimaryKeyRelatedField(queryset=Vehiculos.objects.all())
+    id_area = serializers.PrimaryKeyRelatedField(queryset=AreasTaller.objects.all(), required=False, allow_null=True)
     entregado_por = serializers.CharField(max_length=150)
     motivo = serializers.CharField(max_length=200)
     kilometraje = serializers.IntegerField(min_value=0, max_value=2147483647)
@@ -119,6 +121,7 @@ class ReceptionViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
         values = dict(serializer.validated_data)
         vehicle = values.pop("id_vehiculo")
         reason = values.pop("motivo")
+        area = values.pop("id_area", None)
         now = timezone.now()
         operation = uuid.uuid4().hex
         token = int.from_bytes(hashlib.sha256(operation.encode()).digest()[:4], "big") & 0x7fffffff
@@ -137,6 +140,8 @@ class ReceptionViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
                     id_orden=order, folio=f"REC-{order.pk:08d}", fecha_ingreso=now,
                     usuario_recibe=request.user, **values,
                 )
+                register_movement(order.pk,request.user,"ingreso",area.pk if area else None,
+                                  observation="Ingreso por recepción.",moment=now)
                 storage = storages["recepciones"]
                 keys = [f"recepciones/{reception.pk}/{uuid.uuid4().hex}.{photo['extension']}" for photo in prepared]
                 if len(set(keys)) != len(keys) or any(storage.exists(key) for key in keys):
@@ -152,6 +157,10 @@ class ReceptionViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
                         tipo=photo["tipo"], bytes=len(photo["data"]), ancho=photo["ancho"], alto=photo["alto"],
                     )
                 result = ReceptionReadSerializer(reception).data
+        except APIException:
+            if journal:
+                compensate(journal)
+            raise
         except Exception:
             if journal:
                 compensate(journal)

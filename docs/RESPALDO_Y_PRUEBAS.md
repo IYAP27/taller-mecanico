@@ -113,3 +113,19 @@ incluidos sus diarios de operaciones, por separado y con acceso restringido.
 El procedimiento de consistencia y recuperación está en
 [Recepciones: respaldo de fotos](RECEPCIONES.md#respaldo-de-fotos-por-separado).
 El respaldo inicial existente es anterior a las recepciones y no contiene fotos.
+
+## Referencia actual y cambios incrementales
+
+La etapa de áreas conserva la referencia original en `database/schema_baseline.sql`
+y actualiza `database/schema.sql` con una exportación sin datos de la copia de
+pruebas. `scripts/export_test_schema.py` comprueba el destino, usa solo lectura,
+omite propietarios/ACL/comentarios y revisa el SQL contra secretos e instrucciones
+de datos antes de sustituir la referencia de forma atómica. La base original no
+se consulta para esta exportación.
+
+El esquema actual incluye `001`, `002` y `003`. No ejecutar otra vez esos
+incrementales sobre la referencia actual ya cargada. Para recuperar una base con
+datos, restaurar un respaldo en una base nueva y aplicar únicamente los cambios
+que falten, siguiendo las guardas de `.env.pruebas`; luego verificar estructura,
+registros y fotografías. El SQL de referencia es para revisión y no reemplaza un
+respaldo de datos, permisos y archivos.

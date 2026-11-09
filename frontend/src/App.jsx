@@ -11,9 +11,11 @@ import Mecanicos from './Mecanicos'
 import Servicios from './Servicios'
 import Clientes from './Clientes'
 import Registro from './Registro'
+import AreasTaller from './AreasTaller'
 import './App.css'
 
 const MODULOS = [
+  { clave: 'areas', titulo: 'Áreas del taller', grupo: 'Operación', icono: 'cajas', descripcion: 'Capacidad, presencia y movimientos de los vehículos.', componente: AreasTaller },
   { clave: 'ordenes', titulo: 'Órdenes de trabajo', grupo: 'Operación', icono: 'orden', descripcion: 'Da seguimiento a las reparaciones, los diagnósticos y los pagos.', componente: Ordenes },
   { clave: 'citas', titulo: 'Citas', grupo: 'Operación', icono: 'calendario', descripcion: 'Organiza las visitas y la atención de los vehículos.', componente: Citas },
   { clave: 'clientes', titulo: 'Clientes', grupo: 'Operación', icono: 'personas', descripcion: 'Administra los datos de contacto de tus clientes.', componente: Clientes },
@@ -98,6 +100,7 @@ export default function App() {
   const [mostrarRegistro, setMostrarRegistro] = useState(false)
   const [mostrarClave, setMostrarClave] = useState(false)
   const [modulo, setModulo] = useState('clientes')
+  const [ordenInicial, setOrdenInicial] = useState(null)
   const [menuAbierto, setMenuAbierto] = useState(false)
   const contenidoRef = useRef(null)
 
@@ -159,8 +162,9 @@ export default function App() {
     }
   }
 
-  function navegar(clave) {
+  function navegar(clave, orden = null) {
     setModulo(clave)
+    setOrdenInicial(clave === 'ordenes' ? orden : null)
     setMenuAbierto(false)
     contenidoRef.current?.focus({ preventScroll: true })
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -242,7 +246,7 @@ export default function App() {
     )
   }
 
-  const actual = MODULOS.find((item) => item.clave === modulo) || MODULOS[2]
+  const actual = MODULOS.find((item) => item.clave === modulo) || MODULOS.find((item) => item.clave === 'clientes')
   const Modulo = actual.componente
   const inicial = String(sesion.usuario || 'U').charAt(0).toUpperCase()
 
@@ -289,7 +293,7 @@ export default function App() {
             <span className="distintivo-modulo" aria-hidden="true"><Icono nombre={actual.icono} /></span>
           </div>
           {error && <p role="alert">{error}</p>}
-          <div className="modulo-contenedor"><Modulo key={modulo} solicitar={solicitar} sesion={sesion} /></div>
+          <div className="modulo-contenedor"><Modulo key={modulo} solicitar={solicitar} sesion={sesion} ordenInicial={ordenInicial} onAbrirOrden={(orden) => navegar('ordenes', orden)} /></div>
           <footer className="pie-contenido">Taller mecánico<span>Gestión y seguimiento</span></footer>
         </main>
       </div>

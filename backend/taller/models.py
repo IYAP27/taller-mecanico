@@ -9,6 +9,7 @@ from django.db import models
 from django.core.validators import RegexValidator
 from django.conf import settings
 from django.utils import timezone
+from django.db.models.functions import Lower
 
 
 class Categoriasrefacciones(models.Model):
@@ -247,3 +248,46 @@ class FotosRecepcion(models.Model):
         managed = False
         db_table = "fotosrecepcion"
         default_permissions = ()
+
+
+class AreasTaller(models.Model):
+    id_area = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=100)
+    descripcion = models.CharField(max_length=1000, blank=True, default="")
+    capacidad = models.PositiveIntegerField()
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "areastaller"
+        default_permissions = ()
+        ordering = ["nombre", "id_area"]
+        constraints = [models.UniqueConstraint(Lower("nombre"), name="areas_nombre_ci_unique")]
+
+
+class UbicacionesVehiculo(models.Model):
+    id_vehiculo = models.OneToOneField(Vehiculos, models.PROTECT, primary_key=True, db_column="id_vehiculo", related_name="presencia_actual")
+    id_orden = models.OneToOneField(Ordenestrabajo, models.PROTECT, db_column="id_orden", related_name="ubicacion_actual")
+    id_area = models.ForeignKey(AreasTaller, models.PROTECT, db_column="id_area", null=True, blank=True, related_name="ubicaciones")
+
+    class Meta:
+        managed = False
+        db_table = "ubicacionesvehiculo"
+        default_permissions = ()
+
+
+class MovimientosVehiculo(models.Model):
+    id_movimiento = models.AutoField(primary_key=True)
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column="id_orden", related_name="movimientos_ubicacion")
+    tipo = models.CharField(max_length=16, choices=[("ingreso","Ingreso"),("traslado","Traslado"),("sin_asignar","Sin asignar"),("salida","Salida física")])
+    origen = models.ForeignKey(AreasTaller, models.PROTECT, db_column="origen", null=True, related_name="movimientos_origen")
+    destino = models.ForeignKey(AreasTaller, models.PROTECT, db_column="destino", null=True, related_name="movimientos_destino")
+    fecha = models.DateTimeField(default=timezone.now, editable=False)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column="usuario", related_name="movimientos_taller")
+    observacion = models.CharField(max_length=1000, blank=True, default="")
+
+    class Meta:
+        managed = False
+        db_table = "movimientosvehiculo"
+        default_permissions = ()
+        ordering = ["-fecha", "-id_movimiento"]

@@ -32,6 +32,7 @@ def main():
     from rest_framework.test import APIClient
     from taller.models import Clientes, Vehiculos, Mecanicos, Ordenestrabajo, Recepciones, FotosRecepcion
     from taller.recepcion_files import recover_journal
+    from taller.ubicacion_service import register_movement
     from taller.recepcion_uploads import MAX_BYTES
 
     logging.disable(logging.CRITICAL)
@@ -62,7 +63,7 @@ def main():
     def snapshot():
         verify_destination(connection)
         result = {}
-        for table in ["clientes","vehiculos","mecanicos","ordenestrabajo","recepciones","fotosrecepcion","pagos","refaccionesorden","detallecompra","auth_user","auth_user_groups","auth_user_user_permissions"]:
+        for table in ["clientes","vehiculos","mecanicos","ordenestrabajo","recepciones","fotosrecepcion","pagos","refaccionesorden","detallecompra","auth_user","auth_user_groups","auth_user_user_permissions","areastaller","ubicacionesvehiculo","movimientosvehiculo"]:
             with connection.cursor() as cursor:
                 from psycopg import sql
                 cursor.execute(sql.SQL("SELECT count(*),md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text,'[]')) FROM {} t").format(sql.Identifier(table)))
@@ -133,6 +134,7 @@ def main():
             detail = self.request("get",f"/api/ordenestrabajo/{data['id_orden']}/recepcion/")
             self.assertEqual(detail.status_code,200)
             self.assertEqual(detail.json()["recepcion"]["folio"],data["folio"])
+            register_movement(data["id_orden"],self.user,"salida")
             second = self.create()
             self.assertNotEqual(second["folio"],data["folio"])
             self.assertFalse(Recepciones._meta.managed)

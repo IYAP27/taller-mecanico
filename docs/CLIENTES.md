@@ -41,7 +41,7 @@ Al editar, omitir un campo nuevo conserva su valor existente; enviar `null` o
 
 El cambio versionado es
 `database/changes/001_clientes_contacto_domicilio.sql`. El archivo
-`database/schema.sql` conserva el esquema inicial del respaldo; para reproducir
+`database/schema_baseline.sql` conserva el esquema inicial del respaldo; para reproducir
 esta revisión en otra copia de pruebas se requiere también el cambio `001`.
 
 Desde la raíz del proyecto, para una copia que todavía no tenga el cambio:

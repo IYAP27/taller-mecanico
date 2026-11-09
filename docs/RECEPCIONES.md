@@ -62,6 +62,12 @@ No crea recepciones históricas. Comprueba dentro de la transacción que los val
 de las órdenes anteriores se mantienen. Todos los modelos nuevos tienen
 `managed=False`.
 
+La etapa de [áreas y ubicación](AREAS_Y_UBICACIONES.md) agrega un área opcional al
+ingreso. Toda recepción nueva registra presencia e historial de ingreso en la
+misma transacción, incluso sin área. Un vehículo ya presente debe registrar su
+salida antes de recibirse en otra orden. Las recepciones anteriores no recibieron
+áreas, presencias o movimientos inventados.
+
 Para otra copia aún sin este cambio, usar una sola vez desde la raíz:
 
 ```bash

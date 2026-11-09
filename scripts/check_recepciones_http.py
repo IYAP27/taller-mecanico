@@ -43,7 +43,7 @@ def main():
     from django.utils import timezone
     from psycopg import sql
     from PIL import Image
-    from taller.models import Clientes, Vehiculos, Mecanicos, Ordenestrabajo, Recepciones, FotosRecepcion
+    from taller.models import Clientes, Vehiculos, Mecanicos, Ordenestrabajo, Recepciones, FotosRecepcion, UbicacionesVehiculo, MovimientosVehiculo
     from taller.recepcion_files import create_journal, recover_journal
 
     logging.disable(logging.CRITICAL)
@@ -54,7 +54,7 @@ def main():
     def snapshot():
         guard()
         result = {}
-        for name in ["clientes","vehiculos","mecanicos","ordenestrabajo","recepciones","fotosrecepcion","auth_user","auth_user_groups","django_session","pagos","refaccionesorden","detallecompra"]:
+        for name in ["clientes","vehiculos","mecanicos","ordenestrabajo","recepciones","fotosrecepcion","auth_user","auth_user_groups","django_session","pagos","refaccionesorden","detallecompra","areastaller","ubicacionesvehiculo","movimientosvehiculo"]:
             with connection.cursor() as cursor:
                 cursor.execute(sql.SQL("SELECT count(*),md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text,'[]')) FROM {} t").format(sql.Identifier(name)))
                 result[name] = cursor.fetchone()
@@ -167,7 +167,10 @@ def main():
                 FotosRecepcion.objects.filter(id_recepcion_id=reception_id).delete()
                 Recepciones.objects.filter(pk=reception_id,usuario_recibe=user).delete()
             for id_ in (order_id,legacy_id):
-                if id_ is not None:Ordenestrabajo.objects.filter(pk=id_,id_vehiculo=vehicle).delete()
+                if id_ is not None:
+                    UbicacionesVehiculo.objects.filter(id_orden_id=id_).delete()
+                    MovimientosVehiculo.objects.filter(id_orden_id=id_).delete()
+                    Ordenestrabajo.objects.filter(pk=id_,id_vehiculo=vehicle).delete()
             if vehicle:vehicle.delete()
             if customer:customer.delete()
             if mechanic:mechanic.delete()

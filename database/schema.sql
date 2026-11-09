@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict bO5bGoLtDMhHCquhe1u0zndkodr8IXFejhmKNWqkucl9AuSYPlpewcXtjVbphD0
+\restrict YLaZkzcKOegOqUZxNY2bojPmxHiUyR879GDNu0k98AhjdYF7z1KiiQmmzCuREaK
 
 -- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
 -- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
@@ -18,9 +18,107 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
+--
+-- Name: conservar_vehiculo_historial(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conservar_vehiculo_historial() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF NEW.id_vehiculo IS DISTINCT FROM OLD.id_vehiculo THEN
+        PERFORM pg_advisory_xact_lock(74203,1);
+        IF EXISTS (SELECT 1 FROM public.movimientosvehiculo WHERE id_orden=OLD.id_orden)
+           OR EXISTS (SELECT 1 FROM public.ubicacionesvehiculo WHERE id_orden=OLD.id_orden) THEN
+            RAISE EXCEPTION 'La orden tiene historial físico; conserva su vehículo' USING ERRCODE='23514';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: validar_area_ocupada(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.validar_area_ocupada() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE ocupados bigint;
+BEGIN
+    PERFORM pg_advisory_xact_lock(74203,1);
+    SELECT count(*) INTO ocupados FROM public.ubicacionesvehiculo WHERE id_area=OLD.id_area;
+    IF TG_OP='DELETE' THEN
+        IF ocupados>0 THEN RAISE EXCEPTION 'No se puede eliminar un área ocupada' USING ERRCODE='23514'; END IF;
+        RETURN OLD;
+    END IF;
+    IF (NOT NEW.activo AND ocupados>0) OR NEW.capacidad<ocupados THEN
+        RAISE EXCEPTION 'La capacidad y actividad deben respetar los vehículos presentes' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: validar_cupo_ubicacion(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.validar_cupo_ubicacion() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE area_activa boolean; cupo integer; ocupados bigint;
+BEGIN
+    PERFORM pg_advisory_xact_lock(74203,1);
+    IF NEW.id_area IS NOT NULL THEN
+        SELECT activo,capacidad INTO area_activa,cupo FROM public.areastaller WHERE id_area=NEW.id_area;
+        IF NOT FOUND OR NOT area_activa THEN
+            RAISE EXCEPTION 'El área no está activa' USING ERRCODE='23514';
+        END IF;
+        SELECT count(*) INTO ocupados FROM public.ubicacionesvehiculo
+        WHERE id_area=NEW.id_area AND id_vehiculo<>NEW.id_vehiculo;
+        IF ocupados >= cupo THEN
+            RAISE EXCEPTION 'El área no tiene cupo disponible' USING ERRCODE='23514';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
+
+--
+-- Name: areastaller; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.areastaller (
+    id_area integer NOT NULL,
+    nombre character varying(100) NOT NULL,
+    descripcion character varying(1000) DEFAULT ''::character varying NOT NULL,
+    capacidad integer NOT NULL,
+    activo boolean DEFAULT true NOT NULL,
+    CONSTRAINT areastaller_capacidad_check CHECK ((capacidad >= 1)),
+    CONSTRAINT areastaller_nombre_check CHECK (((length(btrim((nombre)::text)) > 0) AND ((nombre)::text = btrim((nombre)::text))))
+);
+
+
+--
+-- Name: areastaller_id_area_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.areastaller ALTER COLUMN id_area ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.areastaller_id_area_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
 
 --
 -- Name: auth_group; Type: TABLE; Schema: public; Owner: -
@@ -215,7 +313,7 @@ CREATE TABLE public.citas (
     horario character varying(5) NOT NULL,
     motivo character varying(200) NOT NULL,
     estado character varying(20) NOT NULL,
-    CONSTRAINT citas_estado_check CHECK (((estado)::text = ANY ((ARRAY['Programada'::character varying, 'Atendida'::character varying, 'Cancelada'::character varying])::text[]))),
+    CONSTRAINT citas_estado_check CHECK (((estado)::text = ANY (ARRAY[('Programada'::character varying)::text, ('Atendida'::character varying)::text, ('Cancelada'::character varying)::text]))),
     CONSTRAINT citas_horario_check CHECK (((horario)::text ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'::text))
 );
 
@@ -242,7 +340,15 @@ CREATE TABLE public.clientes (
     id_cliente integer NOT NULL,
     nombre character varying(100) NOT NULL,
     telefono character varying(20) NOT NULL,
-    correo character varying(120)
+    correo character varying(120),
+    apellidos character varying(100),
+    telefono_alternativo character varying(20),
+    calle_numero character varying(200),
+    colonia character varying(100),
+    municipio character varying(100),
+    estado character varying(100),
+    codigo_postal character varying(5),
+    CONSTRAINT clientes_codigo_postal_check CHECK (((codigo_postal IS NULL) OR ((codigo_postal)::text = ''::text) OR ((codigo_postal)::text ~ '^[0-9]{5}$'::text)))
 );
 
 
@@ -464,6 +570,42 @@ CREATE TABLE public.django_session (
 
 
 --
+-- Name: fotosrecepcion; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fotosrecepcion (
+    id_foto integer NOT NULL,
+    id_recepcion integer NOT NULL,
+    clave character varying(255) NOT NULL,
+    descripcion character varying(300) DEFAULT ''::character varying NOT NULL,
+    tipo character varying(20) NOT NULL,
+    bytes integer NOT NULL,
+    ancho integer NOT NULL,
+    alto integer NOT NULL,
+    CONSTRAINT fotosrecepcion_alto_check CHECK (((alto > 0) AND (alto <= 8192))),
+    CONSTRAINT fotosrecepcion_ancho_check CHECK (((ancho > 0) AND (ancho <= 8192))),
+    CONSTRAINT fotosrecepcion_bytes_check CHECK (((bytes > 0) AND (bytes <= 5242880))),
+    CONSTRAINT fotosrecepcion_check CHECK ((((ancho)::bigint * (alto)::bigint) <= 24000000)),
+    CONSTRAINT fotosrecepcion_clave_check CHECK (((clave)::text ~ '^recepciones/[1-9][0-9]*/[0-9a-f]{32}[.](jpg|png|webp)$'::text)),
+    CONSTRAINT fotosrecepcion_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['image/jpeg'::character varying, 'image/png'::character varying, 'image/webp'::character varying])::text[])))
+);
+
+
+--
+-- Name: fotosrecepcion_id_foto_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.fotosrecepcion ALTER COLUMN id_foto ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.fotosrecepcion_id_foto_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: mecanicos; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -490,17 +632,49 @@ ALTER TABLE public.mecanicos ALTER COLUMN id_mecanico ADD GENERATED ALWAYS AS ID
 
 
 --
+-- Name: movimientosvehiculo; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.movimientosvehiculo (
+    id_movimiento integer NOT NULL,
+    id_orden integer NOT NULL,
+    tipo character varying(16) NOT NULL,
+    origen integer,
+    destino integer,
+    fecha timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    usuario integer NOT NULL,
+    observacion character varying(1000) DEFAULT ''::character varying NOT NULL,
+    CONSTRAINT movimientosvehiculo_check CHECK (((((tipo)::text <> 'ingreso'::text) OR (origen IS NULL)) AND (((tipo)::text <> 'traslado'::text) OR (destino IS NOT NULL)) AND (((tipo)::text <> ALL ((ARRAY['sin_asignar'::character varying, 'salida'::character varying])::text[])) OR (destino IS NULL)))),
+    CONSTRAINT movimientosvehiculo_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['ingreso'::character varying, 'traslado'::character varying, 'sin_asignar'::character varying, 'salida'::character varying])::text[])))
+);
+
+
+--
+-- Name: movimientosvehiculo_id_movimiento_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.movimientosvehiculo ALTER COLUMN id_movimiento ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.movimientosvehiculo_id_movimiento_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: ordenestrabajo; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.ordenestrabajo (
     id_orden integer NOT NULL,
     id_vehiculo integer NOT NULL,
-    id_mecanico integer NOT NULL,
+    id_mecanico integer,
     fecha date NOT NULL,
     motivo character varying(200) NOT NULL,
     estado character varying(20) NOT NULL,
-    CONSTRAINT ordenestrabajo_estado_check CHECK (((estado)::text = ANY ((ARRAY['Pendiente'::character varying, 'En proceso'::character varying, 'Terminada'::character varying, 'Cancelada'::character varying])::text[])))
+    CONSTRAINT ordenestrabajo_estado_check CHECK (((estado)::text = ANY (ARRAY[('Pendiente'::character varying)::text, ('En proceso'::character varying)::text, ('Terminada'::character varying)::text, ('Cancelada'::character varying)::text])))
 );
 
 
@@ -528,7 +702,7 @@ CREATE TABLE public.pagos (
     fecha date NOT NULL,
     monto numeric(10,2) NOT NULL,
     metodo character varying(20) NOT NULL,
-    CONSTRAINT pagos_metodo_check CHECK (((metodo)::text = ANY ((ARRAY['Efectivo'::character varying, 'Tarjeta'::character varying, 'Transferencia'::character varying])::text[]))),
+    CONSTRAINT pagos_metodo_check CHECK (((metodo)::text = ANY (ARRAY[('Efectivo'::character varying)::text, ('Tarjeta'::character varying)::text, ('Transferencia'::character varying)::text]))),
     CONSTRAINT pagos_monto_check CHECK ((monto > (0)::numeric))
 );
 
@@ -565,6 +739,46 @@ CREATE TABLE public.proveedores (
 
 ALTER TABLE public.proveedores ALTER COLUMN id_proveedor ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME public.proveedores_id_proveedor_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: recepciones; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.recepciones (
+    id_recepcion integer NOT NULL,
+    id_orden integer NOT NULL,
+    folio character varying(32) NOT NULL,
+    fecha_ingreso timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    usuario_recibe integer NOT NULL,
+    entregado_por character varying(150) NOT NULL,
+    kilometraje integer NOT NULL,
+    combustible character varying(5) NOT NULL,
+    danos_visibles text DEFAULT ''::text NOT NULL,
+    observaciones text DEFAULT ''::text NOT NULL,
+    pertenencias text DEFAULT ''::text NOT NULL,
+    CONSTRAINT recepciones_combustible_check CHECK (((combustible)::text = ANY ((ARRAY['vacio'::character varying, '1/4'::character varying, '1/2'::character varying, '3/4'::character varying, 'lleno'::character varying])::text[]))),
+    CONSTRAINT recepciones_danos_visibles_check CHECK ((length(danos_visibles) <= 2000)),
+    CONSTRAINT recepciones_entregado_por_check CHECK ((length(btrim((entregado_por)::text)) > 0)),
+    CONSTRAINT recepciones_folio_check CHECK (((folio)::text ~ '^REC-[0-9]{8,10}$'::text)),
+    CONSTRAINT recepciones_kilometraje_check CHECK ((kilometraje >= 0)),
+    CONSTRAINT recepciones_observaciones_check CHECK ((length(observaciones) <= 2000)),
+    CONSTRAINT recepciones_pertenencias_check CHECK ((length(pertenencias) <= 2000))
+);
+
+
+--
+-- Name: recepciones_id_recepcion_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.recepciones ALTER COLUMN id_recepcion ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.recepciones_id_recepcion_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -659,6 +873,17 @@ ALTER TABLE public.servicios ALTER COLUMN id_servicio ADD GENERATED ALWAYS AS ID
 
 
 --
+-- Name: ubicacionesvehiculo; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ubicacionesvehiculo (
+    id_vehiculo integer NOT NULL,
+    id_orden integer NOT NULL,
+    id_area integer
+);
+
+
+--
 -- Name: vehiculos; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -685,6 +910,14 @@ ALTER TABLE public.vehiculos ALTER COLUMN id_vehiculo ADD GENERATED ALWAYS AS ID
     NO MAXVALUE
     CACHE 1
 );
+
+
+--
+-- Name: areastaller areastaller_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.areastaller
+    ADD CONSTRAINT areastaller_pkey PRIMARY KEY (id_area);
 
 
 --
@@ -888,11 +1121,43 @@ ALTER TABLE ONLY public.django_session
 
 
 --
+-- Name: fotosrecepcion fotosrecepcion_clave_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fotosrecepcion
+    ADD CONSTRAINT fotosrecepcion_clave_key UNIQUE (clave);
+
+
+--
+-- Name: fotosrecepcion fotosrecepcion_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fotosrecepcion
+    ADD CONSTRAINT fotosrecepcion_pkey PRIMARY KEY (id_foto);
+
+
+--
 -- Name: mecanicos mecanicos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.mecanicos
     ADD CONSTRAINT mecanicos_pkey PRIMARY KEY (id_mecanico);
+
+
+--
+-- Name: movimientosvehiculo movimientosvehiculo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.movimientosvehiculo
+    ADD CONSTRAINT movimientosvehiculo_pkey PRIMARY KEY (id_movimiento);
+
+
+--
+-- Name: ordenestrabajo orden_vehiculo_pair; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ordenestrabajo
+    ADD CONSTRAINT orden_vehiculo_pair UNIQUE (id_orden, id_vehiculo);
 
 
 --
@@ -928,6 +1193,30 @@ ALTER TABLE ONLY public.proveedores
 
 
 --
+-- Name: recepciones recepciones_folio_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recepciones
+    ADD CONSTRAINT recepciones_folio_key UNIQUE (folio);
+
+
+--
+-- Name: recepciones recepciones_id_orden_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recepciones
+    ADD CONSTRAINT recepciones_id_orden_key UNIQUE (id_orden);
+
+
+--
+-- Name: recepciones recepciones_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recepciones
+    ADD CONSTRAINT recepciones_pkey PRIMARY KEY (id_recepcion);
+
+
+--
 -- Name: refacciones refacciones_codigo_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -957,6 +1246,22 @@ ALTER TABLE ONLY public.refaccionesorden
 
 ALTER TABLE ONLY public.servicios
     ADD CONSTRAINT servicios_pkey PRIMARY KEY (id_servicio);
+
+
+--
+-- Name: ubicacionesvehiculo ubicacionesvehiculo_id_orden_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ubicacionesvehiculo
+    ADD CONSTRAINT ubicacionesvehiculo_id_orden_key UNIQUE (id_orden);
+
+
+--
+-- Name: ubicacionesvehiculo ubicacionesvehiculo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ubicacionesvehiculo
+    ADD CONSTRAINT ubicacionesvehiculo_pkey PRIMARY KEY (id_vehiculo);
 
 
 --
@@ -997,6 +1302,13 @@ ALTER TABLE ONLY public.vehiculos
 
 ALTER TABLE ONLY public.vehiculos
     ADD CONSTRAINT vehiculos_placas_key UNIQUE (placas);
+
+
+--
+-- Name: areas_nombre_ci_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX areas_nombre_ci_unique ON public.areastaller USING btree (lower((nombre)::text));
 
 
 --
@@ -1088,6 +1400,83 @@ CREATE INDEX django_session_expire_date_a5c62663 ON public.django_session USING 
 --
 
 CREATE INDEX django_session_session_key_c0390e0f_like ON public.django_session USING btree (session_key varchar_pattern_ops);
+
+
+--
+-- Name: fotosrecepcion_recepcion_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX fotosrecepcion_recepcion_idx ON public.fotosrecepcion USING btree (id_recepcion);
+
+
+--
+-- Name: movimientos_destino_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX movimientos_destino_idx ON public.movimientosvehiculo USING btree (destino);
+
+
+--
+-- Name: movimientos_orden_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX movimientos_orden_idx ON public.movimientosvehiculo USING btree (id_orden, fecha DESC, id_movimiento DESC);
+
+
+--
+-- Name: movimientos_origen_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX movimientos_origen_idx ON public.movimientosvehiculo USING btree (origen);
+
+
+--
+-- Name: movimientos_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX movimientos_usuario_idx ON public.movimientosvehiculo USING btree (usuario);
+
+
+--
+-- Name: recepciones_ingreso_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX recepciones_ingreso_idx ON public.recepciones USING btree (fecha_ingreso);
+
+
+--
+-- Name: recepciones_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX recepciones_usuario_idx ON public.recepciones USING btree (usuario_recibe);
+
+
+--
+-- Name: ubicaciones_area_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ubicaciones_area_idx ON public.ubicacionesvehiculo USING btree (id_area);
+
+
+--
+-- Name: areastaller area_validar_ocupacion; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER area_validar_ocupacion BEFORE DELETE OR UPDATE ON public.areastaller FOR EACH ROW EXECUTE FUNCTION public.validar_area_ocupada();
+
+
+--
+-- Name: ordenestrabajo orden_conservar_vehiculo; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER orden_conservar_vehiculo BEFORE UPDATE OF id_vehiculo ON public.ordenestrabajo FOR EACH ROW EXECUTE FUNCTION public.conservar_vehiculo_historial();
+
+
+--
+-- Name: ubicacionesvehiculo ubicacion_validar_cupo; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ubicacion_validar_cupo BEFORE INSERT OR UPDATE ON public.ubicacionesvehiculo FOR EACH ROW EXECUTE FUNCTION public.validar_cupo_ubicacion();
 
 
 --
@@ -1219,6 +1608,46 @@ ALTER TABLE ONLY public.django_admin_log
 
 
 --
+-- Name: fotosrecepcion fotosrecepcion_id_recepcion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fotosrecepcion
+    ADD CONSTRAINT fotosrecepcion_id_recepcion_fkey FOREIGN KEY (id_recepcion) REFERENCES public.recepciones(id_recepcion);
+
+
+--
+-- Name: movimientosvehiculo movimientosvehiculo_destino_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.movimientosvehiculo
+    ADD CONSTRAINT movimientosvehiculo_destino_fkey FOREIGN KEY (destino) REFERENCES public.areastaller(id_area);
+
+
+--
+-- Name: movimientosvehiculo movimientosvehiculo_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.movimientosvehiculo
+    ADD CONSTRAINT movimientosvehiculo_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: movimientosvehiculo movimientosvehiculo_origen_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.movimientosvehiculo
+    ADD CONSTRAINT movimientosvehiculo_origen_fkey FOREIGN KEY (origen) REFERENCES public.areastaller(id_area);
+
+
+--
+-- Name: movimientosvehiculo movimientosvehiculo_usuario_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.movimientosvehiculo
+    ADD CONSTRAINT movimientosvehiculo_usuario_fkey FOREIGN KEY (usuario) REFERENCES public.auth_user(id);
+
+
+--
 -- Name: ordenestrabajo ordenestrabajo_id_mecanico_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1240,6 +1669,22 @@ ALTER TABLE ONLY public.ordenestrabajo
 
 ALTER TABLE ONLY public.pagos
     ADD CONSTRAINT pagos_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: recepciones recepciones_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recepciones
+    ADD CONSTRAINT recepciones_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: recepciones recepciones_usuario_recibe_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recepciones
+    ADD CONSTRAINT recepciones_usuario_recibe_fkey FOREIGN KEY (usuario_recibe) REFERENCES public.auth_user(id);
 
 
 --
@@ -1267,6 +1712,38 @@ ALTER TABLE ONLY public.refaccionesorden
 
 
 --
+-- Name: ubicacionesvehiculo ubicacionesvehiculo_id_area_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ubicacionesvehiculo
+    ADD CONSTRAINT ubicacionesvehiculo_id_area_fkey FOREIGN KEY (id_area) REFERENCES public.areastaller(id_area);
+
+
+--
+-- Name: ubicacionesvehiculo ubicacionesvehiculo_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ubicacionesvehiculo
+    ADD CONSTRAINT ubicacionesvehiculo_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: ubicacionesvehiculo ubicacionesvehiculo_id_orden_id_vehiculo_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ubicacionesvehiculo
+    ADD CONSTRAINT ubicacionesvehiculo_id_orden_id_vehiculo_fkey FOREIGN KEY (id_orden, id_vehiculo) REFERENCES public.ordenestrabajo(id_orden, id_vehiculo);
+
+
+--
+-- Name: ubicacionesvehiculo ubicacionesvehiculo_id_vehiculo_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ubicacionesvehiculo
+    ADD CONSTRAINT ubicacionesvehiculo_id_vehiculo_fkey FOREIGN KEY (id_vehiculo) REFERENCES public.vehiculos(id_vehiculo);
+
+
+--
 -- Name: vehiculos vehiculos_id_cliente_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1278,5 +1755,5 @@ ALTER TABLE ONLY public.vehiculos
 -- PostgreSQL database dump complete
 --
 
-\unrestrict bO5bGoLtDMhHCquhe1u0zndkodr8IXFejhmKNWqkucl9AuSYPlpewcXtjVbphD0
+\unrestrict YLaZkzcKOegOqUZxNY2bojPmxHiUyR879GDNu0k98AhjdYF7z1KiiQmmzCuREaK
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 const INICIAL = {
-  id_vehiculo: '', entregado_por: '', motivo: '', kilometraje: '', combustible: '',
+  id_vehiculo: '', id_area: '', entregado_por: '', motivo: '', kilometraje: '', combustible: '',
   danos_visibles: '', observaciones: '', pertenencias: '',
 }
 
@@ -10,6 +10,9 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
   const [fotos, setFotos] = useState([])
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [areas, setAreas] = useState([])
+  const [cargaAreas, setCargaAreas] = useState({ estado: 'cargando', error: '' })
+  const [revisionAreas, setRevisionAreas] = useState(0)
   const urls = useRef(new Set())
   const vehiculo = vehiculos.find((item) => String(item.id_vehiculo) === datos.id_vehiculo)
 
@@ -18,9 +21,22 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
     return () => { activas.forEach((url) => URL.revokeObjectURL(url)) }
   }, [])
 
+  useEffect(() => {
+    let activo = true
+    solicitar('/api/areas/?activas=1')
+      .then((lista) => { if (activo) { setAreas(lista); setCargaAreas({ estado: 'correcta', error: '' }) } })
+      .catch((err) => { if (activo) setCargaAreas({ estado: 'error', error: err.message }) })
+    return () => { activo = false }
+  }, [solicitar, revisionAreas])
+
   function cambiar(evento) {
     const { name, value } = evento.target
     setDatos((actual) => ({ ...actual, [name]: value }))
+  }
+
+  function actualizarAreas() {
+    setCargaAreas({ estado: 'cargando', error: '' })
+    setRevisionAreas((n) => n + 1)
   }
 
   function seleccionarFotos(evento) {
@@ -57,7 +73,9 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
     try {
       const sesion = await solicitar('/api/auth/sesion/')
       const body = new FormData()
-      Object.entries(datos).forEach(([campo, value]) => body.append(campo, value.trim()))
+      Object.entries(datos).forEach(([campo, value]) => {
+        if (campo !== 'id_area' || value !== '') body.append(campo, value.trim())
+      })
       fotos.forEach((foto) => body.append('fotos', foto.file))
       body.append('fotos_descripciones', JSON.stringify(fotos.map((foto) => foto.descripcion.trim())))
       const recepcion = await solicitar('/api/recepciones/', {
@@ -76,8 +94,11 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
       <h2 id="titulo-recepcion">Recibir vehículo</h2>
       <p>Se creará una orden pendiente. Puedes asignar el mecánico después.</p>
       {error && <p role="alert">{error}</p>}
+      {cargaAreas.estado === 'error' && <><p role="alert">No se pudieron cargar las áreas. {cargaAreas.error}</p><button type="button" disabled={ocupado} onClick={actualizarAreas}>Reintentar áreas</button></>}
+      {cargaAreas.estado === 'cargando' && <p>Cargando áreas disponibles…</p>}
+      {cargaAreas.estado === 'correcta' && <p><button type="button" disabled={ocupado} onClick={actualizarAreas}>Actualizar áreas disponibles</button></p>}
       <form onSubmit={guardar}>
-        <fieldset className="recepcion-formulario" disabled={ocupado}>
+        <fieldset className="recepcion-formulario" disabled={ocupado || cargaAreas.estado !== 'correcta'}>
           <legend>Datos de ingreso</legend>
           <fieldset>
             <legend>Vehículo y entrega</legend>
@@ -89,6 +110,11 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
               </select>
             </p>
             <p><span className="etiqueta-recepcion">Cliente</span><strong>{vehiculo?.cliente_nombre || 'Selecciona un vehículo'}</strong></p>
+            <p><label htmlFor="recepcion-area">Área de ingreso (opcional)</label><select id="recepcion-area" name="id_area" value={datos.id_area} onChange={cambiar}>
+              <option value="">Sin área asignada</option>
+              {datos.id_area && !areas.some((area) => String(area.id_area) === datos.id_area) && <option value={datos.id_area} disabled>Área seleccionada no disponible</option>}
+              {areas.map((area) => <option key={area.id_area} value={area.id_area} disabled={area.disponibles === 0}>{area.nombre} · {area.disponibles} disponibles</option>)}
+            </select>{cargaAreas.estado === 'correcta' && areas.length === 0 && <span>No hay áreas configuradas; puedes recibir sin asignar área.</span>}</p>
             <p>
               <label htmlFor="recepcion-entrega">Nombre de quien entrega</label>
               <input id="recepcion-entrega" name="entregado_por" value={datos.entregado_por} onChange={cambiar} maxLength={150} required />
