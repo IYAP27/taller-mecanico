@@ -71,6 +71,9 @@ fieldset {
 legend { padding: 0 8px; font-size: 13px; font-weight: 700; color: #4b5563; }
 fieldset p { min-width: 0; margin: 0; }
 fieldset > button { align-self: end; min-height: 43px; }
+.cliente-formulario { display: block; }
+.cliente-formulario > fieldset { margin-bottom: 18px; }
+.cliente-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
 label { display: inline-block; margin-bottom: 7px; font-size: 13px; font-weight: 600; color: #374151; }
 label + br { display: none; }
 input, select, textarea {

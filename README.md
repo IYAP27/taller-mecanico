@@ -1,15 +1,17 @@
 # Gestión de taller mecánico
 
-Aplicación existente con React/Vite, Django/DRF y PostgreSQL. Esta preparación
-agrega respaldo, configuración de pruebas y documentación; no cambia funciones
-del taller ni migra la base original.
+Aplicación con React/Vite, Django/DRF y PostgreSQL. Incluye respaldo, configuración
+de pruebas y la ampliación de clientes con apellidos, contacto alternativo y
+domicilio. El cambio de esquema se aplicó únicamente a la copia de pruebas;
+la base original conserva su esquema y sus datos anteriores.
 
 ## Estructura
 
 - `backend/config/`: configuración, rutas y puntos de entrada Django.
 - `backend/taller/`: modelos, serializadores, API, autenticación e inventario.
 - `frontend/src/`: módulos React; `App.jsx` administra navegación y sesión.
-- `database/schema.sql`: esquema exportado de PostgreSQL, sin datos ni propietarios.
+- `database/schema.sql`: esquema de referencia previo a las mejoras, sin datos ni propietarios.
+- `database/changes/`: cambios SQL transaccionales que se aplican a la copia de pruebas.
 - `scripts/`: preparación y verificación de una copia de pruebas.
 - `docs/`: procedimiento de recuperación e informe de la restauración realizada.
 
@@ -92,17 +94,14 @@ Una variable `DB_TEST_NAME` ya exportada tiene prioridad sobre `.env.pruebas`.
 Revisarla si se quiere seleccionar otra copia existente. El módulo de pruebas
 no crea bases ni tablas al importar la configuración.
 
-## Iniciar con la configuración original
+## Compatibilidad con la base original
 
-Solo cuando se quiera trabajar expresamente con la base original, desde
-`backend/`:
+Esta revisión requiere las siete columnas nuevas de clientes. Usar siempre
+`--settings=config.settings_test` al iniciarla: la base original aún tiene el
+esquema previo. El arranque con `config.settings` corresponde a la revisión
+anterior del código. No se debe aplicar el SQL nuevo a la base original.
 
-```bash
-.venv/bin/python -B manage.py runserver 127.0.0.1:8000 --settings=config.settings
-```
-
-Ambos entornos no pueden ocupar simultáneamente el mismo puerto. No se iniciaron
-ni detuvieron servicios durante la preparación. No hay despliegue de producción
+No se iniciaron ni detuvieron servicios durante esta mejora. No hay despliegue de producción
 configurado: `DEBUG`, hosts, HTTPS y gestión de secretos requieren revisión antes
 de publicar el sistema.
 
@@ -114,7 +113,10 @@ No ejecutar migraciones ni cargar `database/schema.sql` sobre la base original.
 El SQL de esquema no sustituye al respaldo completo para recuperar registros o
 estados actuales de secuencias.
 
-Consultar [el procedimiento de respaldo y restauración](docs/RESPALDO_Y_PRUEBAS.md)
-y [el informe de verificación](docs/VERIFICACION_RESTAURACION.md). Las pruebas de
-flujo autenticado, inventario y concurrencia siguen pendientes; no se agregaron
-funciones nuevas ni se modificaron reglas del taller.
+La ampliación de clientes está documentada en [Clientes](docs/CLIENTES.md), con
+el script SQL, las guardas de destino y las pruebas que usan datos ficticios.
+
+Consultar también [el procedimiento de respaldo y restauración](docs/RESPALDO_Y_PRUEBAS.md)
+y [el informe histórico de verificación](docs/VERIFICACION_RESTAURACION.md). Las
+pruebas de inventario, concurrencia y login real siguen pendientes. Recepción y
+fotografías quedan fuera de esta mejora.

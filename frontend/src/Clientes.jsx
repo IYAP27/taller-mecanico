@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
 
-const VACIO = { nombre: '', telefono: '', correo: '' }
+const OPCIONALES = [
+  'apellidos', 'telefono_alternativo', 'correo', 'calle_numero',
+  'colonia', 'municipio', 'estado', 'codigo_postal',
+]
+const VACIO = {
+  nombre: '', telefono: '',
+  ...Object.fromEntries(OPCIONALES.map((campo) => [campo, ''])),
+}
 
 export default function Clientes({ solicitar }) {
   const [clientes, setClientes] = useState([])
@@ -43,11 +50,9 @@ export default function Clientes({ solicitar }) {
 
   function editar(cliente) {
     setId(cliente.id_cliente)
-    setDatos({
-      nombre: cliente.nombre,
-      telefono: cliente.telefono,
-      correo: cliente.correo || '',
-    })
+    setDatos(Object.fromEntries(
+      Object.keys(VACIO).map((campo) => [campo, cliente[campo] ?? '']),
+    ))
     setError('')
     setMensaje('')
   }
@@ -56,9 +61,15 @@ export default function Clientes({ solicitar }) {
     evento.preventDefault()
     if (ocupado || cargando) return
 
-    setOcupado(true)
     setError('')
     setMensaje('')
+
+    if (datos.codigo_postal.trim() && !/^[0-9]{5}$/.test(datos.codigo_postal.trim())) {
+      setError('Escribe un código postal de cinco dígitos.')
+      return
+    }
+
+    setOcupado(true)
 
     try {
       const sesion = await solicitar('/api/auth/sesion/')
@@ -74,7 +85,7 @@ export default function Clientes({ solicitar }) {
           body: JSON.stringify({
             nombre: datos.nombre.trim(),
             telefono: datos.telefono.trim(),
-            correo: datos.correo.trim() || null,
+            ...Object.fromEntries(OPCIONALES.map((campo) => [campo, datos[campo].trim() || null])),
           }),
         }
       )
@@ -127,58 +138,112 @@ export default function Clientes({ solicitar }) {
       {mensaje && <p role="status">{mensaje}</p>}
 
       <form onSubmit={guardar}>
-        <fieldset disabled={ocupado || cargando}>
+        <fieldset className="cliente-formulario" disabled={ocupado || cargando}>
           <legend>{id === null ? 'Nuevo cliente' : `Editar cliente ${id}`}</legend>
 
-          <p>
-            <label htmlFor="cliente-nombre">Nombre</label>
-            <br />
-            <input
-              id="cliente-nombre"
-              name="nombre"
-              value={datos.nombre}
-              onChange={cambiar}
-              maxLength={100}
-              required
-            />
-          </p>
+          <fieldset>
+            <legend>Datos personales</legend>
+            <p>
+              <label htmlFor="cliente-nombre">Nombre</label>
+              <br />
+              <input
+                id="cliente-nombre"
+                name="nombre"
+                value={datos.nombre}
+                onChange={cambiar}
+                maxLength={100}
+                autoComplete="name"
+                required
+              />
+            </p>
 
-          <p>
-            <label htmlFor="cliente-telefono">Teléfono</label>
-            <br />
-            <input
-              id="cliente-telefono"
-              name="telefono"
-              type="tel"
-              value={datos.telefono}
-              onChange={cambiar}
-              maxLength={20}
-              required
-            />
-          </p>
+            <p>
+              <label htmlFor="cliente-apellidos">Apellidos (opcional)</label>
+              <input id="cliente-apellidos" name="apellidos" value={datos.apellidos}
+                onChange={cambiar} maxLength={100} autoComplete="family-name" />
+            </p>
+          </fieldset>
 
-          <p>
-            <label htmlFor="cliente-correo">Correo (opcional)</label>
-            <br />
-            <input
-              id="cliente-correo"
-              name="correo"
-              type="email"
-              value={datos.correo}
-              onChange={cambiar}
-              maxLength={120}
-            />
-          </p>
+          <fieldset>
+            <legend>Contacto</legend>
+            <p>
+              <label htmlFor="cliente-telefono">Teléfono</label>
+              <br />
+              <input
+                id="cliente-telefono"
+                name="telefono"
+                type="tel"
+                value={datos.telefono}
+                onChange={cambiar}
+                maxLength={20}
+                autoComplete="tel"
+                required
+              />
+            </p>
 
-          <button type="submit">
-            {ocupado ? 'Procesando…' : id === null ? 'Registrar' : 'Guardar cambios'}
-          </button>
+            <p>
+              <label htmlFor="cliente-telefono-alternativo">Teléfono alternativo (opcional)</label>
+              <input id="cliente-telefono-alternativo" name="telefono_alternativo" type="tel"
+                value={datos.telefono_alternativo} onChange={cambiar} maxLength={20} />
+            </p>
 
-          {id !== null && (
-            <button type="button" onClick={limpiar}>
-              Cancelar edición
+            <p>
+              <label htmlFor="cliente-correo">Correo (opcional)</label>
+              <br />
+              <input
+                id="cliente-correo"
+                name="correo"
+                type="email"
+                value={datos.correo}
+                onChange={cambiar}
+                maxLength={120}
+                autoComplete="email"
+              />
+            </p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Domicilio (opcional)</legend>
+            <p>
+              <label htmlFor="cliente-calle-numero">Calle y número</label>
+              <input id="cliente-calle-numero" name="calle_numero" value={datos.calle_numero}
+                onChange={cambiar} maxLength={200} autoComplete="address-line1" />
+            </p>
+            <p>
+              <label htmlFor="cliente-colonia">Colonia</label>
+              <input id="cliente-colonia" name="colonia" value={datos.colonia}
+                onChange={cambiar} maxLength={100} autoComplete="address-line2" />
+            </p>
+            <p>
+              <label htmlFor="cliente-municipio">Municipio</label>
+              <input id="cliente-municipio" name="municipio" value={datos.municipio}
+                onChange={cambiar} maxLength={100} autoComplete="address-level2" />
+            </p>
+            <p>
+              <label htmlFor="cliente-estado">Estado</label>
+              <input id="cliente-estado" name="estado" value={datos.estado}
+                onChange={cambiar} maxLength={100} autoComplete="address-level1" />
+            </p>
+            <p>
+              <label htmlFor="cliente-codigo-postal">Código postal</label>
+              <input id="cliente-codigo-postal" name="codigo_postal" type="text" inputMode="numeric"
+                value={datos.codigo_postal} onChange={cambiar} maxLength={5}
+                pattern="[0-9]{5}" title="Escribe un código postal de cinco dígitos."
+                autoComplete="postal-code" />
+            </p>
+          </fieldset>
+
+          <div className="cliente-acciones">
+            <button type="submit">
+              {ocupado ? 'Procesando…' : id === null ? 'Registrar' : 'Guardar cambios'}
             </button>
-          )}
+
+            {id !== null && (
+              <button type="button" onClick={limpiar}>
+                Cancelar edición
+              </button>
+            )}
+          </div>
         </fieldset>
       </form>
 
@@ -192,8 +257,10 @@ export default function Clientes({ solicitar }) {
             <tr>
               <th>ID</th>
               <th>Nombre</th>
+              <th>Apellidos</th>
               <th>Teléfono</th>
               <th>Correo</th>
+              <th>Domicilio</th>
               <th>Acciones</th>
             </tr>
           </thead>
@@ -202,8 +269,16 @@ export default function Clientes({ solicitar }) {
               <tr key={cliente.id_cliente}>
                 <td>{cliente.id_cliente}</td>
                 <td>{cliente.nombre}</td>
-                <td>{cliente.telefono}</td>
+                <td>{cliente.apellidos || 'Sin apellidos'}</td>
+                <td>
+                  {cliente.telefono}
+                  {cliente.telefono_alternativo && <div>Alternativo: {cliente.telefono_alternativo}</div>}
+                </td>
                 <td>{cliente.correo || 'Sin correo'}</td>
+                <td>{[
+                  cliente.calle_numero, cliente.colonia, cliente.municipio, cliente.estado,
+                  cliente.codigo_postal && `C.P. ${cliente.codigo_postal}`,
+                ].filter(Boolean).join(', ') || 'Sin domicilio'}</td>
                 <td>
                   <button disabled={ocupado} onClick={() => editar(cliente)}>
                     Editar

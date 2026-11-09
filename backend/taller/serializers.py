@@ -10,10 +10,22 @@ class ClienteSerializer(serializers.ModelSerializer):
         allow_blank=True,
         allow_null=True,
     )
+    codigo_postal = serializers.RegexField(
+        regex=r"\A[0-9]{5}\Z",
+        max_length=5,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        error_messages={"invalid": "Escribe un código postal de cinco dígitos."},
+    )
 
     class Meta:
         model = Clientes
-        fields = ["id_cliente", "nombre", "telefono", "correo"]
+        fields = [
+            "id_cliente", "nombre", "apellidos", "telefono",
+            "telefono_alternativo", "correo", "calle_numero", "colonia",
+            "municipio", "estado", "codigo_postal",
+        ]
         read_only_fields = ["id_cliente"]
 
 class ServicioSerializer(serializers.ModelSerializer):

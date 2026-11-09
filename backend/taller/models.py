@@ -6,6 +6,7 @@
 #   * Remove `managed = False` lines if you wish to allow Django to create, modify, and delete the table
 # Feel free to rename the models, but don't rename db_table values or field names.
 from django.db import models
+from django.core.validators import RegexValidator
 
 
 class Categoriasrefacciones(models.Model):
@@ -35,10 +36,33 @@ class Clientes(models.Model):
     nombre = models.CharField(max_length=100)
     telefono = models.CharField(max_length=20)
     correo = models.CharField(max_length=120, blank=True, null=True)
+    apellidos = models.CharField(max_length=100, blank=True, null=True)
+    telefono_alternativo = models.CharField(max_length=20, blank=True, null=True)
+    calle_numero = models.CharField(max_length=200, blank=True, null=True)
+    colonia = models.CharField(max_length=100, blank=True, null=True)
+    municipio = models.CharField(max_length=100, blank=True, null=True)
+    estado = models.CharField(max_length=100, blank=True, null=True)
+    codigo_postal = models.CharField(
+        max_length=5,
+        blank=True,
+        null=True,
+        validators=[RegexValidator(
+            regex=r"\A[0-9]{5}\Z",
+            message="Escribe un código postal de cinco dígitos.",
+        )],
+    )
 
     class Meta:
         managed = False
         db_table = 'clientes'
+        constraints = [models.CheckConstraint(
+            condition=(
+                models.Q(codigo_postal__isnull=True)
+                | models.Q(codigo_postal="")
+                | models.Q(codigo_postal__regex=r"^[0-9]{5}$")
+            ),
+            name="clientes_codigo_postal_check",
+        )]
 
 
 class Compras(models.Model):

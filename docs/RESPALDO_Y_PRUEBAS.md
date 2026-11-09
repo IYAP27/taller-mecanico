@@ -75,6 +75,13 @@ internos y conversiones equivalentes de listas literales varchar a text en
 CHECK de pertenencia. No ignora cambios de reglas, tablas o habilitación de
 triggers. Las comparaciones no prueban igualdad criptográfica fila por fila.
 
+El respaldo y los informes de la ejecución inicial corresponden al esquema
+previo a las mejoras. Después de aplicar `database/changes/001_clientes_contacto_domicilio.sql`
+solo a la copia, es esperable que el catálogo de clientes difiera del original.
+Para verificar esta mejora usar `scripts/check_clientes.py`, siguiendo
+[la documentación de clientes](CLIENTES.md). No volver a restaurar sobre la
+copia existente para intentar eliminar esa diferencia esperada.
+
 ## Recuperación en otro servidor
 
 1. Verificar `SHA256SUMS` y que `pg_restore --list` pueda leer el archivo.
