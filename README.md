@@ -1,8 +1,8 @@
 # Gestión de taller mecánico
 
 Aplicación con React/Vite, Django/DRF y PostgreSQL. Incluye respaldo, configuración
-de pruebas y la ampliación de clientes con apellidos, contacto alternativo y
-domicilio. El cambio de esquema se aplicó únicamente a la copia de pruebas;
+de pruebas, la ampliación de clientes y la recepción de vehículos con fotografías
+privadas. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
 la base original conserva su esquema y sus datos anteriores.
 
 ## Estructura
@@ -19,10 +19,12 @@ la base original conserva su esquema y sus datos anteriores.
 
 El entorno existente usa Python 3.12.3 y PostgreSQL 16.15. Las dependencias
 necesarias están fijadas en `backend/requirements.txt`, incluidas las transitivas
-instaladas en Linux. Se registraron desde metadatos locales, sin consultar ni
-instalar paquetes. `django-cors-headers==4.9.0` también está instalado, pero no se
+instaladas en Linux. Las versiones originales se registraron desde metadatos
+locales. `django-cors-headers==4.9.0` también está instalado, pero no se
 importa ni está habilitado en la configuración actual; no es necesario para el
 proxy Vite utilizado aquí y no se añadió a los requisitos de ejecución.
+Para validar y decodificar las fotografías se instaló únicamente Pillow 13.0.0
+en el entorno virtual existente y se registró en los requisitos.
 
 El frontend tiene `package-lock.json`. Se observaron Node 24.22.1 y npm 11.19.1;
 Vite y su plugin React declaran Node `^20.19.0 || >=22.12.0`.
@@ -41,7 +43,8 @@ cd frontend
 npm ci
 ```
 
-Estos comandos de instalación no se ejecutaron durante la preparación. No se
+La instalación completa no se repitió durante la preparación; solo se agregó
+Pillow para la etapa de recepción. No se
 debe recrear el entorno virtual existente para seguir usando esta copia.
 
 ## Configuración local conservada
@@ -96,7 +99,7 @@ no crea bases ni tablas al importar la configuración.
 
 ## Compatibilidad con la base original
 
-Esta revisión requiere las siete columnas nuevas de clientes. Usar siempre
+Esta revisión requiere los cambios `001` (clientes) y `002` (recepción). Usar siempre
 `--settings=config.settings_test` al iniciarla: la base original aún tiene el
 esquema previo. El arranque con `config.settings` corresponde a la revisión
 anterior del código. No se debe aplicar el SQL nuevo a la base original.
@@ -128,7 +131,7 @@ npm --prefix frontend run test:clientes
 
 ## Esquema y recuperación
 
-Los 15 modelos del negocio tienen `managed=False`: `migrate` no reconstruye sus
+Los modelos del negocio tienen `managed=False`: `migrate` no reconstruye sus
 tablas. La copia de pruebas ya incluye las tablas internas de Django y sus datos.
 No ejecutar migraciones ni cargar `database/schema.sql` sobre la base original.
 El SQL de esquema no sustituye al respaldo completo para recuperar registros o
@@ -139,5 +142,20 @@ el script SQL, las guardas de destino y las pruebas que usan datos ficticios.
 
 Consultar también [el procedimiento de respaldo y restauración](docs/RESPALDO_Y_PRUEBAS.md)
 y [el informe histórico de verificación](docs/VERIFICACION_RESTAURACION.md). Las
-pruebas de inventario, concurrencia y login real siguen pendientes. Recepción y
-fotografías quedan fuera de esta mejora.
+pruebas completas de inventario y concurrencia siguen pendientes.
+
+## Recepción de vehículos
+
+Consultar [Recepción y fotos privadas](docs/RECEPCIONES.md) para el SQL aplicado,
+los permisos, las pruebas y el respaldo de fotografías. Desde **Órdenes de trabajo**
+se puede **Recibir vehículo** y consultar **Ver recepción** en cada orden. No se
+necesita un mecánico al ingresar; se asigna después editando la orden.
+
+Se requiere un superusuario o pertenecer al grupo **Recepción**. Las cuentas
+registradas no reciben esos permisos automáticamente. El documento explica cómo
+asignar el grupo únicamente en la copia de pruebas. Tras asignarlo, recargar la
+página para actualizar los permisos de la sesión.
+
+Las fotos están en `backend/private_media/`, excluidas de Git y sin acceso público.
+El respaldo PostgreSQL no contiene sus bytes: respaldar esa carpeta por separado,
+con acceso restringido y junto a una instantánea compatible de la base.

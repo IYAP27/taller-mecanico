@@ -7,6 +7,13 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 from django.db import IntegrityError, transaction
 from .forms import RegistroForm
+from django.conf import settings
+
+
+def permisos_recepcion(usuario):
+    consultar = (getattr(settings, "RECEPCIONES_ENABLED", False)
+                 and usuario.is_authenticated and usuario.has_perm("taller.view_recepciones"))
+    return {"consultar": bool(consultar), "crear": bool(consultar and usuario.has_perm("taller.add_recepciones"))}
 
 @require_GET
 def sesion(request):
@@ -16,6 +23,7 @@ def sesion(request):
         "autenticado": usuario.is_authenticated,
         "usuario": usuario.get_username() if usuario.is_authenticated else None,
         "csrfToken": get_token(request),
+        "permisos_recepcion": permisos_recepcion(usuario),
     })
 
 
@@ -62,6 +70,7 @@ def iniciar_sesion(request):
         "autenticado": True,
         "usuario": usuario.get_username(),
         "csrfToken": get_token(request),
+        "permisos_recepcion": permisos_recepcion(usuario),
     })
 
 

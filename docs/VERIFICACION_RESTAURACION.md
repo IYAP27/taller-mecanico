@@ -4,6 +4,8 @@ Este informe describe la copia inicial del 7 de noviembre de 2026. El 8 de
 noviembre se aplicó a esa copia la [ampliación de clientes](CLIENTES.md), por lo
 que su esquema actual incluye siete columnas y un CHECK adicionales. Los
 resultados de abajo se conservan como evidencia histórica de la restauración.
+Posteriormente se aplicó el cambio `002` de [recepciones y fotos privadas](RECEPCIONES.md)
+solo a la copia; los conteos de este informe siguen correspondiendo al respaldo inicial.
 
 Fecha de comprobación (UTC): `2026-11-07T21:40:51.313045+00:00`.
 Base de pruebas: `taller_pruebas_20261107t213623z_3491c3`.

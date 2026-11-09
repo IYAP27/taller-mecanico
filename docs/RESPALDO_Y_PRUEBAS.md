@@ -104,3 +104,12 @@ No se creó ese respaldo global en esta preparación.
 Antes de aplicar mejoras debe definirse una ventana de cambios y el punto de
 recuperación aceptable. Este respaldo recupera la instantánea capturada; no
 incluye escrituras posteriores ni proporciona recuperación continua mediante WAL.
+
+## Fotografías de recepción
+
+La etapa de recepción agrega archivos privados en `backend/private_media/`.
+`pg_dump` guarda sus referencias, pero no los archivos. Respaldar esa carpeta,
+incluidos sus diarios de operaciones, por separado y con acceso restringido.
+El procedimiento de consistencia y recuperación está en
+[Recepciones: respaldo de fotos](RECEPCIONES.md#respaldo-de-fotos-por-separado).
+El respaldo inicial existente es anterior a las recepciones y no contiene fotos.

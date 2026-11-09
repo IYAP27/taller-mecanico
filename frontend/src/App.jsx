@@ -289,7 +289,7 @@ export default function App() {
             <span className="distintivo-modulo" aria-hidden="true"><Icono nombre={actual.icono} /></span>
           </div>
           {error && <p role="alert">{error}</p>}
-          <div className="modulo-contenedor"><Modulo key={modulo} solicitar={solicitar} /></div>
+          <div className="modulo-contenedor"><Modulo key={modulo} solicitar={solicitar} sesion={sesion} /></div>
           <footer className="pie-contenido">Taller mecánico<span>Gestión y seguimiento</span></footer>
         </main>
       </div>

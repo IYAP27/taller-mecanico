@@ -35,7 +35,7 @@ def main():
             # El SQL vuelve a verificar el destino dentro de su transacción,
             # antes de tomar el bloqueo y ejecutar ALTER TABLE.
             cursor.execute(statement, prepare=False)
-        print(json.dumps({"applied":str(path.relative_to(ROOT)),"database":verified,"transaction":"committed","previous_client_values_preserved":True},ensure_ascii=False))
+        print(json.dumps({"applied":str(path.relative_to(ROOT)),"database":verified,"transaction":"committed","guarded_test_database":True},ensure_ascii=False))
 
 
 if __name__ == "__main__":

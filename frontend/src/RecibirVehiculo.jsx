@@ -1,0 +1,154 @@
+import { useEffect, useRef, useState } from 'react'
+
+const INICIAL = {
+  id_vehiculo: '', entregado_por: '', motivo: '', kilometraje: '', combustible: '',
+  danos_visibles: '', observaciones: '', pertenencias: '',
+}
+
+export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuardada }) {
+  const [datos, setDatos] = useState({ ...INICIAL })
+  const [fotos, setFotos] = useState([])
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const urls = useRef(new Set())
+  const vehiculo = vehiculos.find((item) => String(item.id_vehiculo) === datos.id_vehiculo)
+
+  useEffect(() => {
+    const activas = urls.current
+    return () => { activas.forEach((url) => URL.revokeObjectURL(url)) }
+  }, [])
+
+  function cambiar(evento) {
+    const { name, value } = evento.target
+    setDatos((actual) => ({ ...actual, [name]: value }))
+  }
+
+  function seleccionarFotos(evento) {
+    const seleccion = Array.from(evento.target.files)
+    evento.target.value = ''
+    setError('')
+    if (fotos.length + seleccion.length > 10) {
+      setError('Selecciona como máximo 10 fotografías en total.')
+      return
+    }
+    if (seleccion.some((file) => file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+      setError('Usa JPEG, PNG o WebP de hasta 5 MB por fotografía.')
+      return
+    }
+    const nuevas = seleccion.map((file) => {
+      const url = URL.createObjectURL(file)
+      urls.current.add(url)
+      return { id: crypto.randomUUID(), file, url, descripcion: '' }
+    })
+    setFotos((actual) => [...actual, ...nuevas])
+  }
+
+  function quitarFoto(foto) {
+    URL.revokeObjectURL(foto.url)
+    urls.current.delete(foto.url)
+    setFotos((actual) => actual.filter((item) => item.id !== foto.id))
+  }
+
+  async function guardar(evento) {
+    evento.preventDefault()
+    if (ocupado) return
+    setError('')
+    setOcupado(true)
+    try {
+      const sesion = await solicitar('/api/auth/sesion/')
+      const body = new FormData()
+      Object.entries(datos).forEach(([campo, value]) => body.append(campo, value.trim()))
+      fotos.forEach((foto) => body.append('fotos', foto.file))
+      body.append('fotos_descripciones', JSON.stringify(fotos.map((foto) => foto.descripcion.trim())))
+      const recepcion = await solicitar('/api/recepciones/', {
+        method: 'POST', headers: { 'X-CSRFToken': sesion.csrfToken }, body,
+      })
+      onGuardada(recepcion)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby="titulo-recepcion">
+      <h2 id="titulo-recepcion">Recibir vehículo</h2>
+      <p>Se creará una orden pendiente. Puedes asignar el mecánico después.</p>
+      {error && <p role="alert">{error}</p>}
+      <form onSubmit={guardar}>
+        <fieldset className="recepcion-formulario" disabled={ocupado}>
+          <legend>Datos de ingreso</legend>
+          <fieldset>
+            <legend>Vehículo y entrega</legend>
+            <p>
+              <label htmlFor="recepcion-vehiculo">Vehículo</label>
+              <select id="recepcion-vehiculo" name="id_vehiculo" value={datos.id_vehiculo} onChange={cambiar} required>
+                <option value="">Selecciona un vehículo existente</option>
+                {vehiculos.map((item) => <option key={item.id_vehiculo} value={item.id_vehiculo}>{item.placas} — {item.marca} {item.modelo}</option>)}
+              </select>
+            </p>
+            <p><span className="etiqueta-recepcion">Cliente</span><strong>{vehiculo?.cliente_nombre || 'Selecciona un vehículo'}</strong></p>
+            <p>
+              <label htmlFor="recepcion-entrega">Nombre de quien entrega</label>
+              <input id="recepcion-entrega" name="entregado_por" value={datos.entregado_por} onChange={cambiar} maxLength={150} required />
+            </p>
+          </fieldset>
+          <fieldset>
+            <legend>Condición de ingreso</legend>
+            <p>
+              <label htmlFor="recepcion-motivo">Motivo de ingreso o falla reportada</label>
+              <textarea id="recepcion-motivo" name="motivo" value={datos.motivo} onChange={cambiar} maxLength={200} rows={3} required />
+            </p>
+            <p>
+              <label htmlFor="recepcion-kilometraje">Kilometraje</label>
+              <input id="recepcion-kilometraje" name="kilometraje" type="number" inputMode="numeric" min={0} max={2147483647} step={1} value={datos.kilometraje} onChange={cambiar} required />
+            </p>
+            <p>
+              <label htmlFor="recepcion-combustible">Nivel de combustible</label>
+              <select id="recepcion-combustible" name="combustible" value={datos.combustible} onChange={cambiar} required>
+                <option value="">Selecciona el nivel</option>
+                {[['vacio', 'Vacío'], ['1/4', '1/4'], ['1/2', '1/2'], ['3/4', '3/4'], ['lleno', 'Lleno']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </p>
+            <p>
+              <label htmlFor="recepcion-danos">Daños visibles (opcional)</label>
+              <textarea id="recepcion-danos" name="danos_visibles" value={datos.danos_visibles} onChange={cambiar} maxLength={2000} rows={3} />
+            </p>
+            <p>
+              <label htmlFor="recepcion-observaciones">Observaciones (opcional)</label>
+              <textarea id="recepcion-observaciones" name="observaciones" value={datos.observaciones} onChange={cambiar} maxLength={2000} rows={3} />
+            </p>
+            <p>
+              <label htmlFor="recepcion-pertenencias">Pertenencias y accesorios (opcional)</label>
+              <textarea id="recepcion-pertenencias" name="pertenencias" value={datos.pertenencias} onChange={cambiar} maxLength={2000} rows={3} />
+            </p>
+          </fieldset>
+          <fieldset>
+            <legend>Fotografías (opcional)</legend>
+            <p className="recepcion-ancho-completo">
+              <label htmlFor="recepcion-fotos">Agregar fotografías</label>
+              <input id="recepcion-fotos" type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={seleccionarFotos} aria-describedby="limites-fotos" />
+              <span id="limites-fotos">Hasta 10 fotos, de 5 MB cada una. Máximo 8192 píxeles por lado y 24 megapíxeles; sin animaciones.</span>
+            </p>
+            <div className="recepcion-fotos recepcion-ancho-completo">
+              {fotos.map((foto, index) => (
+                <div key={foto.id} className="recepcion-foto">
+                  <img src={foto.url} alt={`Vista previa ${index + 1}`} />
+                  <label htmlFor={`foto-${foto.id}`}>Descripción de foto {index + 1} (opcional)</label>
+                  <input id={`foto-${foto.id}`} value={foto.descripcion} maxLength={300} onChange={(evento) => setFotos((actual) => actual.map((item) => item.id === foto.id ? { ...item, descripcion: evento.target.value } : item))} />
+                  <button type="button" onClick={() => quitarFoto(foto)}>Quitar foto {index + 1}</button>
+                </div>
+              ))}
+            </div>
+          </fieldset>
+          <div className="recepcion-acciones">
+            <button type="submit">{ocupado ? 'Guardando recepción y fotos…' : 'Registrar recepción y orden'}</button>
+            <button type="button" onClick={onCerrar}>Cancelar</button>
+          </div>
+          <p>El folio, la fecha de ingreso y el usuario receptor se registran al guardar.</p>
+        </fieldset>
+      </form>
+    </section>
+  )
+}

@@ -137,6 +137,8 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
 
     id_mecanico = serializers.PrimaryKeyRelatedField(
         queryset=Mecanicos.objects.all(),
+        required=False,
+        allow_null=True,
     )
 
     vehiculo_placas = serializers.CharField(
@@ -152,7 +154,19 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
     mecanico_nombre = serializers.CharField(
         source="id_mecanico.nombre",
         read_only=True,
+        allow_null=True,
     )
+
+    recepcion_id = serializers.IntegerField(source="recepcion.id_recepcion", read_only=True, allow_null=True)
+
+    def validate(self, attrs):
+        if self.instance and hasattr(self.instance, "recepcion"):
+            if ("id_vehiculo" in attrs and attrs["id_vehiculo"].pk != self.instance.id_vehiculo_id
+                or "motivo" in attrs and attrs["motivo"] != self.instance.motivo):
+                raise serializers.ValidationError(
+                    "La orden tiene recepción: conserva el vehículo y el motivo de ingreso registrados."
+                )
+        return attrs
 
     estado = serializers.ChoiceField(
         choices=[
@@ -172,6 +186,7 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
             "cliente_nombre",
             "id_mecanico",
             "mecanico_nombre",
+            "recepcion_id",
             "fecha",
             "motivo",
             "estado",

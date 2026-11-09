@@ -9,6 +9,7 @@ from django.db.models import DecimalField, F, Sum, BigIntegerField, OuterRef, Su
 from rest_framework.decorators import action
 from django.db.models.functions import Coalesce
 from .inventario import InventarioProtegidoMixin
+from .recepcion_permissions import CanViewReception, verify_test_database
 
 from .models import Clientes, Servicios, Mecanicos, Vehiculos, Proveedores, Categoriasrefacciones, Refacciones, Ordenestrabajo, Detalleorden, Refaccionesorden, Pagos, Compras, Detallecompra, Citas, Diagnosticos
 
@@ -249,6 +250,7 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, viewsets.ModelViewSet):
         .select_related(
             "id_vehiculo__id_cliente",
             "id_mecanico",
+            "recepcion",
         )
         .order_by("-id_orden")
     )
@@ -265,12 +267,21 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, viewsets.ModelViewSet):
                     "detail": (
                         "No se puede eliminar una orden que tiene "
                         "servicios, refacciones, pagos o diagnósticos "
-                        "asociados."
+                        "asociados o una recepción registrada."
                     )
                 },
                 status=status.HTTP_409_CONFLICT,
             )
     
+    @action(detail=True, methods=["get"], url_path="recepcion",
+            permission_classes=[IsAuthenticated, CanViewReception])
+    def recepcion(self, request, pk=None):
+        from .recepciones import ReceptionReadSerializer
+        verify_test_database()
+        order = self.get_object()
+        reception = getattr(order, "recepcion", None)
+        return Response({"recepcion":ReceptionReadSerializer(reception).data if reception else None})
+
     @action(detail=True, methods=["get"], url_path="resumen")
     def resumen(self, request, pk=None):
         orden = self.get_object()

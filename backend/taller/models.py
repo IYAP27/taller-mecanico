@@ -7,6 +7,8 @@
 # Feel free to rename the models, but don't rename db_table values or field names.
 from django.db import models
 from django.core.validators import RegexValidator
+from django.conf import settings
+from django.utils import timezone
 
 
 class Categoriasrefacciones(models.Model):
@@ -127,7 +129,7 @@ class Mecanicos(models.Model):
 class Ordenestrabajo(models.Model):
     id_orden = models.AutoField(primary_key=True)
     id_vehiculo = models.ForeignKey('Vehiculos', models.PROTECT, db_column='id_vehiculo')
-    id_mecanico = models.ForeignKey(Mecanicos, models.PROTECT, db_column='id_mecanico')
+    id_mecanico = models.ForeignKey(Mecanicos, models.PROTECT, db_column='id_mecanico', blank=True, null=True)
     fecha = models.DateField()
     motivo = models.CharField(max_length=200)
     estado = models.CharField(max_length=20)
@@ -207,3 +209,41 @@ class Vehiculos(models.Model):
     class Meta:
         managed = False
         db_table = 'vehiculos'
+
+
+class Recepciones(models.Model):
+    id_recepcion = models.AutoField(primary_key=True)
+    id_orden = models.OneToOneField(Ordenestrabajo, models.PROTECT, db_column="id_orden", related_name="recepcion")
+    folio = models.CharField(max_length=32, unique=True, editable=False)
+    fecha_ingreso = models.DateTimeField(default=timezone.now, editable=False)
+    usuario_recibe = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column="usuario_recibe", editable=False)
+    entregado_por = models.CharField(max_length=150)
+    kilometraje = models.PositiveIntegerField()
+    combustible = models.CharField(max_length=5, choices=[
+        ("vacio", "Vacío"), ("1/4", "1/4"), ("1/2", "1/2"),
+        ("3/4", "3/4"), ("lleno", "Lleno"),
+    ])
+    danos_visibles = models.TextField(max_length=2000, blank=True, default="")
+    observaciones = models.TextField(max_length=2000, blank=True, default="")
+    pertenencias = models.TextField(max_length=2000, blank=True, default="")
+
+    class Meta:
+        managed = False
+        db_table = "recepciones"
+        default_permissions = ("add", "view")
+
+
+class FotosRecepcion(models.Model):
+    id_foto = models.AutoField(primary_key=True)
+    id_recepcion = models.ForeignKey(Recepciones, models.PROTECT, db_column="id_recepcion", related_name="fotos")
+    clave = models.CharField(max_length=255, unique=True)
+    descripcion = models.CharField(max_length=300, blank=True, default="")
+    tipo = models.CharField(max_length=20)
+    bytes = models.PositiveIntegerField()
+    ancho = models.PositiveIntegerField()
+    alto = models.PositiveIntegerField()
+
+    class Meta:
+        managed = False
+        db_table = "fotosrecepcion"
+        default_permissions = ()

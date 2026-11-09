@@ -1,5 +1,5 @@
 # Versiones presentes en el entorno Linux con Python 3.12.3.
-# Dependencias de ejecución y transitivas: no se instalaron ni actualizaron.
+# Base de ejecución y transitivas conservada; solo se añadió Pillow para fotos.
 Django==5.2.18
 djangorestframework==3.18.3
 psycopg[binary]==3.3.6
@@ -7,3 +7,4 @@ python-dotenv==1.2.4
 asgiref==3.13.0
 sqlparse==0.6.0
 typing_extensions==4.16.0; python_version < "3.13"
+Pillow==13.0.0

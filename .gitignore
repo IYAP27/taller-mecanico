@@ -50,6 +50,8 @@ respaldos/
 *.sql.gz
 *.sql.zip
 *.partial
+/backend/private_media/
+/private_media/
 *.log
 *.sqlite3
 *.csv

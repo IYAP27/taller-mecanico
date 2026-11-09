@@ -147,7 +147,8 @@ y los resultados, incluidas cinco pruebas de renderizado de los estados de carga
 Quedan pendientes una prueba interactiva del formulario en navegador y pruebas
 de concurrencia. Las ocho pruebas DRF usan autenticación en memoria; la
 verificación HTTP adicional sí utiliza cookies y CSRF contra el servidor. No se
-usaron credenciales de personas reales. Recepción y fotografías no se implementaron.
+usaron credenciales de personas reales. La etapa posterior de recepción y
+fotografías se documenta en [Recepciones](RECEPCIONES.md).
 
 ## Iniciar contra pruebas
 

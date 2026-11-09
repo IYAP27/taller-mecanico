@@ -1,5 +1,6 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
+from .recepciones import ReceptionViewSet, ReceptionPhotoContent
 
 from .auth_views import (
     sesion,
@@ -27,6 +28,7 @@ from .views import (
 
 
 router = DefaultRouter()
+router.register("recepciones", ReceptionViewSet, basename="recepcion")
 
 router.register(
     "clientes",
@@ -110,6 +112,7 @@ router.register(
 )
 
 urlpatterns = [
+    path("recepciones/<int:pk>/fotos/<int:foto_id>/contenido/", ReceptionPhotoContent.as_view(), name="foto-recepcion-contenido"),
     path("auth/sesion/", sesion, name="sesion"),
     path("auth/login/", iniciar_sesion, name="login"),
     path("auth/logout/", cerrar_sesion, name="logout"),

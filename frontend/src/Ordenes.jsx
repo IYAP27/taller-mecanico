@@ -1,4 +1,6 @@
 import DiagnosticosOrden from './DiagnosticosOrden'
+import RecibirVehiculo from './RecibirVehiculo'
+import RecepcionOrden from './RecepcionOrden'
 import PagosOrden from './PagosOrden'
 import ResumenOrden from './ResumenOrden'
 import RefaccionesOrden from './RefaccionesOrden'
@@ -29,7 +31,7 @@ function formularioInicial() {
   }
 }
 
-export default function Ordenes({ solicitar }) {
+export default function Ordenes({ solicitar, sesion }) {
   const [ordenes, setOrdenes] = useState([])
   const [vehiculos, setVehiculos] = useState([])
   const [mecanicos, setMecanicos] = useState([])
@@ -45,6 +47,10 @@ export default function Ordenes({ solicitar }) {
   const [ordenResumen, setOrdenResumen] = useState(null)
   const [ordenPagos, setOrdenPagos] = useState(null)
   const [ordenDiagnosticos, setOrdenDiagnosticos] = useState(null)
+  const [mostrarRecepcion, setMostrarRecepcion] = useState(false)
+  const [ordenRecepcion, setOrdenRecepcion] = useState(null)
+  const permisos = sesion?.permisos_recepcion || { crear: false, consultar: false }
+  const vinculada = idEdicion !== null && Boolean(ordenes.find((orden) => orden.id_orden === idEdicion)?.recepcion_id)
 
   useEffect(() => {
     let activo = true
@@ -93,7 +99,7 @@ export default function Ordenes({ solicitar }) {
     setIdEdicion(orden.id_orden)
     setDatos({
       id_vehiculo: String(orden.id_vehiculo),
-      id_mecanico: String(orden.id_mecanico),
+      id_mecanico: orden.id_mecanico == null ? '' : String(orden.id_mecanico),
       fecha: orden.fecha,
       motivo: orden.motivo,
       estado: orden.estado,
@@ -131,7 +137,7 @@ export default function Ordenes({ solicitar }) {
           body: JSON.stringify({
             ...datos,
             id_vehiculo: Number(datos.id_vehiculo),
-            id_mecanico: Number(datos.id_mecanico),
+            id_mecanico: datos.id_mecanico === '' ? null : Number(datos.id_mecanico),
             motivo: datos.motivo.trim(),
           }),
         },
@@ -200,7 +206,7 @@ export default function Ordenes({ solicitar }) {
     }
   }
 
-  const faltanCatalogos = vehiculos.length === 0 || mecanicos.length === 0
+  const faltanCatalogos = vehiculos.length === 0
 
   function abrirPanel(tipo, orden) {
   setOrdenServicios(tipo === 'servicios' ? orden : null)
@@ -208,6 +214,7 @@ export default function Ordenes({ solicitar }) {
   setOrdenPagos(tipo === 'pagos' ? orden : null)
   setOrdenResumen(tipo === 'resumen' ? orden : null)
   setOrdenDiagnosticos(tipo === 'diagnosticos' ? orden : null)
+  setOrdenRecepcion(tipo === 'recepcion' ? orden : null)
   }
 
   return (
@@ -217,11 +224,27 @@ export default function Ordenes({ solicitar }) {
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
 
+      <p>
+        <button type="button" disabled={ocupado || cargando || faltanCatalogos || !permisos.crear || mostrarRecepcion}
+          onClick={() => setMostrarRecepcion(true)}>Recibir vehículo</button>
+      </p>
+      {!permisos.crear && <p>Para registrar recepciones, tu cuenta necesita los permisos del grupo Recepción.</p>}
+      {mostrarRecepcion && (
+        <RecibirVehiculo vehiculos={vehiculos} solicitar={solicitar}
+          onCerrar={() => setMostrarRecepcion(false)}
+          onGuardada={(recepcion) => {
+            setMostrarRecepcion(false)
+            setMensaje(`Recepción ${recepcion.folio} y orden #${recepcion.id_orden} registradas.`)
+            recargar()
+            abrirPanel('recepcion', { id_orden: recepcion.id_orden })
+          }} />
+      )}
+
       {cargando && <p>Cargando datos…</p>}
 
       {!cargando && faltanCatalogos && (
         <p>
-          Necesitas registrar al menos un vehículo y un mecánico para
+          Necesitas registrar al menos un vehículo para
           crear una orden.
         </p>
       )}
@@ -239,6 +262,7 @@ export default function Ordenes({ solicitar }) {
               name="id_vehiculo"
               value={datos.id_vehiculo}
               onChange={cambiar}
+              disabled={vinculada}
               required
             >
               <option value="">Selecciona un vehículo</option>
@@ -260,9 +284,8 @@ export default function Ordenes({ solicitar }) {
               name="id_mecanico"
               value={datos.id_mecanico}
               onChange={cambiar}
-              required
             >
-              <option value="">Selecciona un mecánico</option>
+              <option value="">Sin asignar (opcional)</option>
               {mecanicos.map((mecanico) => (
                 <option
                   key={mecanico.id_mecanico}
@@ -294,6 +317,7 @@ export default function Ordenes({ solicitar }) {
               value={datos.motivo}
               onChange={cambiar}
               maxLength={200}
+              readOnly={vinculada}
               required
             />
           </p>
@@ -363,10 +387,12 @@ export default function Ordenes({ solicitar }) {
                 <td>{orden.fecha}</td>
                 <td>{orden.vehiculo_placas}</td>
                 <td>{orden.cliente_nombre}</td>
-                <td>{orden.mecanico_nombre}</td>
+                <td>{orden.mecanico_nombre || 'Sin asignar'}</td>
                 <td>{orden.motivo}</td>
                 <td>{orden.estado}</td>
                 <td>
+                    {permisos.consultar && <button type="button" disabled={ocupado || cargando}
+                      onClick={() => abrirPanel('recepcion', orden)}>Ver recepción</button>}
                    {[
                       ['servicios', 'Ver servicios'],
                       ['refacciones', 'Ver refacciones'],
@@ -449,6 +475,9 @@ export default function Ordenes({ solicitar }) {
           onCerrar={() => setOrdenDiagnosticos(null)}
         />
       )}
+
+      {ordenRecepcion && <RecepcionOrden key={ordenRecepcion.id_orden} orden={ordenRecepcion}
+        solicitar={solicitar} onCerrar={() => setOrdenRecepcion(null)} />}
 
     </section>
   )
