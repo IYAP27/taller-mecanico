@@ -89,7 +89,8 @@ def execution_scope(order, confirmed=False):
     last = order.ejecuciones.aggregate(last=Max('id_ejecucion'))['last'] or 0
     if last and not confirmed:
         raise BudgetConflict('La orden ya tiene ejecuciones. Revisa y confirma que estas partidas son trabajo adicional; no copies pendientes ni cantidades ya realizadas.')
-    return {'ultima_ejecucion_considerada':last,'alcance_adicional_confirmado':bool(last and confirmed)}
+    adjustment = order.ajustes_ejecucion.aggregate(last=Max('id_ajuste'))['last'] or 0
+    return {'ultima_ejecucion_considerada':last,'ultimo_ajuste_considerado':adjustment,'alcance_adicional_confirmado':bool(last and confirmed)}
 
 
 def create_draft(order_id, actor, values=None, source=None, confirmar_alcance_adicional=False):
@@ -150,8 +151,9 @@ def issue(budget, actor, revision):
     if not lines:
         raise ValidationError({'partidas': 'Agrega al menos una partida antes de emitir.'})
     last = order.ejecuciones.aggregate(last=Max('id_ejecucion'))['last'] or 0
-    if last and (budget.contexto.get('ultima_ejecucion_considerada') != last or not budget.contexto.get('alcance_adicional_confirmado')):
-        raise BudgetConflict('Hay ejecuciones que deben revisarse antes de emitir. Guarda el borrador confirmando solo el trabajo adicional.')
+    last_adjustment = order.ajustes_ejecucion.aggregate(last=Max('id_ajuste'))['last'] or 0
+    if last and (budget.contexto.get('ultima_ejecucion_considerada') != last or budget.contexto.get('ultimo_ajuste_considerado',0) != last_adjustment or not budget.contexto.get('alcance_adicional_confirmado')):
+        raise BudgetConflict('Hay ejecuciones o ajustes que deben revisarse antes de emitir. Guarda el borrador confirmando solo el trabajo adicional.')
     # Releer la compatibilidad actual bajo el mismo bloqueo. El precio/descripcion son los cotizados.
     for line in lines:
         if line.tipo == 'refaccion':
@@ -189,10 +191,5 @@ def decide(budget, actor, values):
 
 
 def availability(part_ids):
-    # Mismo cálculo existente; solo informativo. No toma ni reserva unidades.
-    entries = dict(Detallecompra.objects.filter(id_refaccion_id__in=part_ids)
-                   .values('id_refaccion_id').annotate(n=Sum('cantidad')).values_list('id_refaccion_id', 'n'))
-    assigned = dict(Refaccionesorden.objects.filter(id_refaccion_id__in=part_ids)
-                    .exclude(id_orden__estado='Cancelada').values('id_refaccion_id')
-                    .annotate(n=Sum('cantidad')).values_list('id_refaccion_id', 'n'))
-    return {pk: entries.get(pk, 0)-assigned.get(pk, 0) for pk in part_ids}
+    from .inventario import anotar_existencias
+    return dict(anotar_existencias(Refacciones.objects.filter(pk__in=part_ids)).values_list('pk','disponible'))

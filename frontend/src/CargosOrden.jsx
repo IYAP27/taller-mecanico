@@ -18,13 +18,12 @@ export default function CargosOrden({ orden, solicitar, onCerrar, tipo }) {
   return <section aria-label={`${servicio ? 'Servicios' : 'Refacciones'} de la orden ${orden.id_orden}`}>
     <header><h3>{servicio ? 'Servicios realizados' : 'Piezas utilizadas y registros anteriores'}</h3>
       <button type="button" onClick={onCerrar}>Volver al resumen</button></header>
-    <p>Los nuevos cargos se registran desde <strong>Ejecución</strong>, usando partidas autorizadas. Estos registros son de consulta;
-      todavía no hay anulaciones, devoluciones ni reembolsos.</p>
+    <p>Los nuevos cargos se registran desde <strong>Ejecución</strong>, usando partidas autorizadas. Estos registros originales son de consulta; las correcciones y devoluciones se registran en el historial de Ejecución. No hay reembolsos.</p>
     <button type="button" disabled={cargando} onClick={() => { setError(''); setCargando(true); setRevision((n) => n + 1) }}>Actualizar cargos</button>
     {error && <p role="alert">{error}</p>}{cargando && <p>Cargando cargos…</p>}
     {!cargando && !error && !items.length && <p>No hay cargos registrados en esta sección.</p>}
     {!cargando && !error && items.length > 0 && <table>
-      <thead><tr><th>Descripción</th><th>Origen</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr></thead>
+      <thead><tr><th>Descripción</th><th>Origen</th><th>Histórica / revertida / neta</th><th>Precio unitario</th><th>Original / ajustes / neto</th></tr></thead>
       <tbody>{items.map((item) => <tr key={item.id_detalle || item.id_refaccion_orden}>
         <td>{item.descripcion}</td>
         <td>{item.ejecucion_id ? `Ejecución #${item.ejecucion_id} · Versión ${item.presupuesto_version} · Partida #${item.partida_id}`
@@ -33,7 +32,8 @@ export default function CargosOrden({ orden, solicitar, onCerrar, tipo }) {
             {item.historial_compatibilidad.map((entry) => <p key={entry.id_validacion}>{new Date(entry.fecha).toLocaleString('es-MX')} · {entry.evidencia.resultado.motivo} {entry.observacion}</p>)}
           </details>}
         </td>
-        <td>{item.cantidad}</td><td>{moneda.format(item.precio_unitario)}</td><td>{moneda.format(item.subtotal)}</td>
+        <td>{item.cantidad} / {item.cantidad_revertida} / {item.cantidad_neta}</td><td>{moneda.format(item.precio_unitario)}</td>
+        <td>{moneda.format(item.subtotal)} / {moneda.format(item.importe_ajustado)} / {moneda.format(item.subtotal_neto)}</td>
       </tr>)}</tbody>
     </table>}
   </section>

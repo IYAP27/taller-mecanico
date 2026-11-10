@@ -29,3 +29,19 @@ test('un fallo de red, respuesta inválida, sesión o 500 se consideran incierto
   for (const error of [new TypeError('Red'),new SyntaxError('JSON'),{ estado: 500 },{ estado: 401 },{ estado: 403 }]) assert.equal(rechazoDefinitivo(error), false)
   for (const estado of [400,404,409]) assert.equal(rechazoDefinitivo({ estado }), true)
 })
+
+test('conserva también un ajuste completo sin sustituirlo por una nueva ejecución', () => {
+  const storage = memoria()
+  const adjustment = { id_orden: 7, id_ejecucion: 12, tipo: 'devolucion_fisica', cantidad: 1, motivo: 'Ficticio', condicion: 'danada', clave_operacion: payload.clave_operacion }
+  guardarOperacion(storage, 7, 4, adjustment)
+  assert.deepEqual(leerOperacion(storage, 7, 4), adjustment)
+  assert.throws(() => guardarOperacion(storage, 7, 4, payload))
+  borrarOperacion(storage, 7, 4)
+  guardarOperacion(storage, 7, 4, payload)
+  assert.deepEqual(leerOperacion(storage, 7, 4), payload)
+})
+test('no interpreta una petición con dos orígenes como una operación válida', () => {
+  const storage = memoria()
+  guardarOperacion(storage, 7, 4, { ...payload, id_ejecucion: 12 })
+  assert.throws(() => leerOperacion(storage, 7, 4))
+})

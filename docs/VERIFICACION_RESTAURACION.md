@@ -12,6 +12,7 @@ referencia histórica original se conserva en `database/schema_baseline.sql`;
 `database/schema.sql` refleja ahora la copia actualizada, siempre sin datos.
 La copia también incluye `005` de [diagnóstico/presupuesto/autorización](DIAGNOSTICO_PRESUPUESTO_AUTORIZACION.md)
 y `006` de [ejecución autorizada](EJECUCION_AUTORIZADA.md).
+La copia incorpora `007` de [correcciones/devoluciones](CORRECCIONES_Y_DEVOLUCIONES.md).
 Los conteos de abajo siguen describiendo la restauración inicial.
 
 Fecha de comprobación (UTC): `2026-11-07T21:40:51.313045+00:00`.

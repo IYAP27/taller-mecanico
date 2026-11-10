@@ -430,3 +430,52 @@ class EjecucionesOrden(models.Model):
         managed = False
         db_table = "ejecucionesorden"
         ordering = ["id_ejecucion"]
+
+
+class AjustesEjecucion(models.Model):
+    id_ajuste = models.AutoField(primary_key=True)
+    clave_operacion = models.UUIDField(unique=True)
+    solicitud = models.JSONField()
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column="id_orden", related_name="ajustes_ejecucion")
+    ejecucion = models.ForeignKey(EjecucionesOrden, models.PROTECT, db_column="id_ejecucion", related_name="ajustes")
+    tipo = models.CharField(max_length=24)
+    cantidad = models.IntegerField()
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+    importe = models.DecimalField(max_digits=24, decimal_places=2)
+    motivo = models.CharField(max_length=1000)
+    condicion = models.CharField(max_length=20, blank=True, default="")
+    confirmar_no_utilizada = models.BooleanField(default=False)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column="usuario")
+    fecha = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = "ajustesejecucion"
+        ordering = ["id_ajuste"]
+
+
+class AjustesCargo(models.Model):
+    id_ajuste_cargo = models.AutoField(primary_key=True)
+    ajuste = models.OneToOneField(AjustesEjecucion, models.PROTECT, db_column="id_ajuste", related_name="ajuste_cargo")
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column="id_orden", related_name="ajustes_cargo")
+    cargo_servicio = models.ForeignKey(Detalleorden, models.PROTECT, db_column="id_cargo_servicio", null=True, related_name="ajustes_cargo")
+    cargo_refaccion = models.ForeignKey(Refaccionesorden, models.PROTECT, db_column="id_cargo_refaccion", null=True, related_name="ajustes_cargo")
+    importe = models.DecimalField(max_digits=24, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = "ajustescargo"
+
+
+class MovimientosInventarioAjuste(models.Model):
+    id_movimiento = models.AutoField(primary_key=True)
+    ajuste = models.OneToOneField(AjustesEjecucion, models.PROTECT, db_column="id_ajuste", related_name="movimiento_inventario")
+    id_refaccion = models.ForeignKey(Refacciones, models.PROTECT, db_column="id_refaccion", related_name="movimientos_ajuste")
+    tipo = models.CharField(max_length=24)
+    cantidad = models.IntegerField()
+    cantidad_disponible = models.IntegerField()
+    destino = models.CharField(max_length=20)
+
+    class Meta:
+        managed = False
+        db_table = "movimientosinventarioajuste"

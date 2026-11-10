@@ -12,6 +12,8 @@ from .presupuesto_service import availability
 from .compatibilidad import evaluar
 from .recepcion_permissions import CanViewReception, CanAddReception
 from .ejecucion_service import lock_execution, execute, read_execution
+from .ajuste_service import adjustment_totals, read_adjustment
+from .models import AjustesEjecucion
 
 
 class ExecutionInputSerializer(serializers.Serializer):
@@ -40,12 +42,13 @@ def execution_snapshot(order_id, user):
         lines=[]
         for line in budget.partidas.select_related('refaccion').all():
             done=line.ejecuciones.aggregate(n=Sum('cantidad'))['n'] or 0
+            reverted=AjustesEjecucion.objects.filter(ejecucion__partida=line).aggregate(n=Sum('cantidad'))['n'] or 0
             authorized=hasattr(budget,'decision') and budget.decision.decision=='Autorizado'
             current=budget.estado=='Autorizado' and authorized
             remaining=line.cantidad-done if authorized else None
             lines.append({'id_partida':line.pk,'tipo':line.tipo,'codigo':line.codigo,'descripcion':line.descripcion,
                 'cantidad_autorizada':line.cantidad if authorized else None,
-                'cantidad_cotizada':line.cantidad,'ejecutada':done,'pendiente':remaining,
+                'cantidad_cotizada':line.cantidad,'ejecutada':done,'revertida':reverted,'ejecutada_neta':done-reverted,'pendiente':remaining,
                 'precio_unitario':format(line.precio_unitario,'.2f'),
                 'ejecutable':current and order.estado in ['Pendiente','En proceso'] and remaining>0,
                 'compatibilidad_actual':evaluar(line.refaccion,order.id_vehiculo) if line.refaccion_id else None,
@@ -53,9 +56,10 @@ def execution_snapshot(order_id, user):
         groups.append({'id_presupuesto':budget.pk,'version':budget.version,'estado':budget.estado,
                        'autorizada':hasattr(budget,'decision') and budget.decision.decision=='Autorizado', 'partidas':lines})
     return {'id_orden':order.pk,'estado_orden':order.estado,'usuario_actual':user.pk,'versiones':groups,
-        'ejecuciones':[read_execution(e) for e in EjecucionesOrden.objects.filter(id_orden=order)
+        'ejecuciones':[{**read_execution(e),**adjustment_totals(e),
+            'ajustes':[read_adjustment(a) for a in e.ajustes.all()]} for e in EjecucionesOrden.objects.filter(id_orden=order)
                        .select_related('partida__presupuesto','cargo_servicio','cargo_refaccion')],
-        'nota':'Los pendientes de versiones sustituidas no se transfieren; las partidas de una nueva versión son alcance adicional explícito.'}
+        'nota':'Los ajustes no reabren cantidades autorizadas. Los pendientes de versiones sustituidas no se transfieren; las partidas de una nueva versión son alcance adicional explícito.'}
 
 
 class EjecucionViewSet(viewsets.GenericViewSet):

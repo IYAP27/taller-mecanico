@@ -13,67 +13,36 @@ from rest_framework.exceptions import ValidationError
 from .models import Detallecompra, Refacciones, Refaccionesorden
 
 
+def anotar_existencias(queryset):
+    """Única fórmula para lecturas y protección: compras - consumo bruto + reintegros aptos."""
+    from .models import MovimientosInventarioAjuste
+
+    def total(model, field, **filters):
+        query = model.objects.filter(id_refaccion_id=OuterRef("pk"), **filters)
+        if model is Refaccionesorden:
+            query = query.exclude(id_orden__estado="Cancelada")
+        if model is MovimientosInventarioAjuste:
+            query = query.exclude(ajuste__id_orden__estado="Cancelada")
+        query = query.order_by().values("id_refaccion").annotate(n=Sum(field)).values("n")
+        return Coalesce(Subquery(query, output_field=BigIntegerField()), Value(0), output_field=BigIntegerField())
+
+    return queryset.annotate(
+        entradas_compras=total(Detallecompra, "cantidad"),
+        unidades_asignadas=total(Refaccionesorden, "cantidad"),
+        unidades_reintegradas=total(MovimientosInventarioAjuste, "cantidad_disponible"),
+        unidades_no_reutilizables=total(MovimientosInventarioAjuste, "cantidad", destino="no_reutilizable"),
+    ).annotate(disponible=F("entradas_compras")-F("unidades_asignadas")+F("unidades_reintegradas"))
+
+
 def validar_existencias():
-    entradas = (
-        Detallecompra.objects
-        .filter(id_refaccion_id=OuterRef("pk"))
-        .order_by()
-        .values("id_refaccion")
-        .annotate(total=Sum("cantidad"))
-        .values("total")
-    )
-
-    asignadas = (
-        Refaccionesorden.objects
-        .filter(id_refaccion_id=OuterRef("pk"))
-        .exclude(id_orden__estado="Cancelada")
-        .order_by()
-        .values("id_refaccion")
-        .annotate(total=Sum("cantidad"))
-        .values("total")
-    )
-
-    refacciones = (
-        Refacciones.objects
-        .annotate(
-            entradas_compras=Coalesce(
-                Subquery(
-                    entradas,
-                    output_field=BigIntegerField(),
-                ),
-                Value(0),
-                output_field=BigIntegerField(),
-            ),
-            unidades_asignadas=Coalesce(
-                Subquery(
-                    asignadas,
-                    output_field=BigIntegerField(),
-                ),
-                Value(0),
-                output_field=BigIntegerField(),
-            ),
-        )
-        .annotate(
-            disponible=F("entradas_compras") - F("unidades_asignadas")
-        )
-        .filter(disponible__lt=0)
-        .order_by("id_refaccion")
-    )
-
-    refaccion = refacciones.first()
-
+    refaccion = anotar_existencias(Refacciones.objects.all()).filter(disponible__lt=0).order_by("id_refaccion").first()
     if refaccion is not None:
-        raise ValidationError({
-            "detail": (
-                f"No se puede realizar el cambio. "
-                f"La refacción {refaccion.codigo} "
-                f"({refaccion.nombre}) quedaría con "
-                f"{refaccion.disponible} unidades disponibles: "
-                f"{refaccion.entradas_compras} compradas y "
-                f"{refaccion.unidades_asignadas} asignadas. "
-                f"El cambio no se guardó."
-            )
-        })
+        raise ValidationError({"detail": (
+            f"No se puede realizar el cambio. La refacción {refaccion.codigo} ({refaccion.nombre}) "
+            f"quedaría con {refaccion.disponible} unidades disponibles: {refaccion.entradas_compras} compradas, "
+            f"{refaccion.unidades_asignadas} asignadas y {refaccion.unidades_reintegradas} reintegradas aptas. "
+            "El cambio no se guardó."
+        )})
 
 
 class InventarioProtegidoMixin:

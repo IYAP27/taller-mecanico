@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from .recepciones import ReceptionViewSet, ReceptionPhotoContent
 from .ubicaciones import AreaViewSet
 from .ejecuciones import EjecucionViewSet
+from .ajustes import AjusteEjecucionViewSet
 from .presupuestos import PresupuestoViewSet, DiagnosticoViewSet
 
 from .auth_views import (
@@ -30,6 +31,7 @@ from .views import (
 
 
 router = DefaultRouter()
+router.register("ajustes-ejecucion", AjusteEjecucionViewSet, basename="ajuste-ejecucion")
 router.register("ejecuciones", EjecucionViewSet, basename="ejecucion")
 router.register("presupuestos", PresupuestoViewSet, basename="presupuesto")
 router.register("recepciones", ReceptionViewSet, basename="recepcion")

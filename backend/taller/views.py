@@ -1,4 +1,5 @@
 from django.db.models.deletion import ProtectedError
+from django.db import transaction
 from rest_framework import status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAuthenticated
@@ -8,9 +9,10 @@ from decimal import Decimal
 from django.db.models import DecimalField, F, Sum, BigIntegerField, OuterRef, Subquery, Value
 from rest_framework.decorators import action
 from django.db.models.functions import Coalesce
-from .inventario import InventarioProtegidoMixin
+from .inventario import InventarioProtegidoMixin, anotar_existencias
 from .compatibilidad import CompatibilidadProtegidaMixin, evaluar, NOTA_UNIVERSAL, lock_compatibilidad
 from .serializers import AplicacionRefaccionSerializer
+from .models import AjustesCargo
 from .recepcion_permissions import CanViewReception, verify_test_database
 from .recepcion_permissions import CanAddReception
 from .ubicacion_service import lock_yard, register_movement, preserve_order_vehicle
@@ -213,51 +215,7 @@ class RefaccionViewSet(CompatibilidadProtegidaMixin, viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="inventario")
     def inventario(self, request):
-        entradas = (
-            Detallecompra.objects
-            .filter(id_refaccion_id=OuterRef("pk"))
-            .order_by()
-            .values("id_refaccion")
-            .annotate(total=Sum("cantidad"))
-            .values("total")
-        )
-
-        asignadas = (
-            Refaccionesorden.objects
-            .filter(id_refaccion_id=OuterRef("pk"))
-            .exclude(id_orden__estado="Cancelada")
-            .order_by()
-            .values("id_refaccion")
-            .annotate(total=Sum("cantidad"))
-            .values("total")
-        )
-
-        refacciones = (
-            self.get_queryset()
-            .annotate(
-                entradas_compras=Coalesce(
-                    Subquery(
-                        entradas,
-                        output_field=BigIntegerField(),
-                    ),
-                    Value(0),
-                    output_field=BigIntegerField(),
-                ),
-                unidades_asignadas=Coalesce(
-                    Subquery(
-                        asignadas,
-                        output_field=BigIntegerField(),
-                    ),
-                    Value(0),
-                    output_field=BigIntegerField(),
-                ),
-            )
-            .annotate(
-                disponible=(
-                    F("entradas_compras") - F("unidades_asignadas")
-                )
-            )
-        )
+        refacciones = anotar_existencias(self.get_queryset())
 
         datos = [
             {
@@ -269,6 +227,8 @@ class RefaccionViewSet(CompatibilidadProtegidaMixin, viewsets.ModelViewSet):
                 "aplicaciones": AplicacionRefaccionSerializer(refaccion.aplicaciones.all(), many=True).data,
                 "entradas_compras": refaccion.entradas_compras,
                 "unidades_asignadas": refaccion.unidades_asignadas,
+                "unidades_reintegradas": refaccion.unidades_reintegradas,
+                "unidades_no_reutilizables": refaccion.unidades_no_reutilizables,
                 "disponible": refaccion.disponible,
                 "stock_minimo": refaccion.stock_minimo,
                 "requiere_reposicion": (
@@ -300,7 +260,7 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
             lock_yard()
             fresh = Ordenestrabajo.objects.select_for_update().get(pk=serializer.instance.pk)
             if serializer.validated_data.get("estado", fresh.estado) == "Cancelada" and fresh.ejecuciones.exists():
-                raise ValidationError({"estado": "No se puede cancelar una orden con ejecuciones. Falta implementar anulaciones y devoluciones."})
+                raise ValidationError({"estado": "No se puede cancelar una orden con ejecuciones. La cancelación sigue fuera del flujo de correcciones y devoluciones; requiere tratamiento posterior."})
             if "id_vehiculo" in serializer.validated_data:
                 if (serializer.validated_data["id_vehiculo"].pk != fresh.id_vehiculo_id
                     and fresh.presupuestos.exists()):
@@ -358,7 +318,10 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
         return Response({"recepcion":ReceptionReadSerializer(reception).data if reception else None})
 
     @action(detail=True, methods=["get"], url_path="resumen")
+    @transaction.atomic
     def resumen(self, request, pk=None):
+        from .ejecucion_service import lock_execution
+        lock_execution()
         orden = self.get_object()
 
         def sumar_detalles(queryset):
@@ -390,6 +353,11 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
             resultado_pagos["total"] or Decimal("0.00")
         )
 
+        bruto_servicios, bruto_refacciones = total_servicios, total_refacciones
+        ajustes_servicios = AjustesCargo.objects.filter(id_orden=orden,cargo_servicio__isnull=False).aggregate(n=Sum('importe'))['n'] or Decimal('0.00')
+        ajustes_refacciones = AjustesCargo.objects.filter(id_orden=orden,cargo_refaccion__isnull=False).aggregate(n=Sum('importe'))['n'] or Decimal('0.00')
+        total_servicios -= ajustes_servicios
+        total_refacciones -= ajustes_refacciones
         total_orden = total_servicios + total_refacciones
         diferencia = total_orden - pagos_recibidos
 
@@ -401,12 +369,33 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
             "total_servicios": format(total_servicios, ".2f"),
             "total_refacciones": format(total_refacciones, ".2f"),
             "total_orden": format(total_orden, ".2f"),
+            "total_bruto": format(bruto_servicios+bruto_refacciones, ".2f"),
+            "total_servicios_bruto": format(bruto_servicios, ".2f"),
+            "total_refacciones_bruto": format(bruto_refacciones, ".2f"),
+            "ajustes_servicios": format(ajustes_servicios, ".2f"),
+            "ajustes_refacciones": format(ajustes_refacciones, ".2f"),
+            "total_ajustes": format(ajustes_servicios+ajustes_refacciones, ".2f"),
+            "saldo_favor_pendiente_resolver": saldo_a_favor > 0,
             "pagos_recibidos": format(pagos_recibidos, ".2f"),
             "saldo_pendiente": format(saldo_pendiente, ".2f"),
             "saldo_a_favor": format(saldo_a_favor, ".2f"),
         })
 
-class DetalleOrdenViewSet(viewsets.ReadOnlyModelViewSet):
+class ConsultaCargosMixin:
+    @transaction.atomic
+    def list(self, request, *args, **kwargs):
+        from .ejecucion_service import lock_execution
+        lock_execution()
+        return super().list(request, *args, **kwargs)
+
+    @transaction.atomic
+    def retrieve(self, request, *args, **kwargs):
+        from .ejecucion_service import lock_execution
+        lock_execution()
+        return super().retrieve(request, *args, **kwargs)
+
+
+class DetalleOrdenViewSet(ConsultaCargosMixin, viewsets.ReadOnlyModelViewSet):
     queryset = (
         Detalleorden.objects
         .select_related("id_orden", "id_servicio", "ejecucion__partida__presupuesto")
@@ -437,7 +426,7 @@ class DetalleOrdenViewSet(viewsets.ReadOnlyModelViewSet):
 
         return queryset.filter(id_orden_id=id_orden)
 
-class RefaccionOrdenViewSet(viewsets.ReadOnlyModelViewSet):
+class RefaccionOrdenViewSet(ConsultaCargosMixin, viewsets.ReadOnlyModelViewSet):
     queryset = (
         Refaccionesorden.objects
         .select_related("id_orden__id_vehiculo", "id_refaccion", "ejecucion__partida__presupuesto")

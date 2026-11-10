@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.db import connection
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404
-from .models import EjecucionesOrden, PartidasPresupuesto, Ordenestrabajo, Detalleorden, Refaccionesorden
+from .models import EjecucionesOrden, PartidasPresupuesto, Ordenestrabajo, Detalleorden, Refaccionesorden, AjustesEjecucion
 from .presupuesto_service import lock_budgets, BudgetConflict, availability
 from .recepcion_permissions import verify_test_database
 from .inventario import validar_existencias
@@ -40,6 +40,8 @@ def execute(values, actor):
         if existing.usuario_id != actor.pk or existing.solicitud != request:
             raise BudgetConflict('La clave de operación ya se usó con otra petición o usuario.')
         return existing, True  # Recuperar un éxito previo incluso tras cerrar orden/sustituir versión.
+    if AjustesEjecucion.objects.filter(clave_operacion=values['clave_operacion']).exists():
+        raise BudgetConflict('La clave de operación pertenece a un ajuste; genera una para la ejecución.')
     order = get_object_or_404(Ordenestrabajo.objects.select_for_update().select_related('id_vehiculo'),pk=values['id_orden'])
     if order.estado not in ['Pendiente','En proceso']:
         raise BudgetConflict('No se pueden registrar ejecuciones en una orden terminada o cancelada.')

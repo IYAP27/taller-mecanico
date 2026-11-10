@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict UKjxYNgbvl6tJfW3CvQVXVfkncEJL2y0U82eKIBKJivjrsL3hfZwdZPpxMQZben
+\restrict JxQn3kwnNve0TX7XsAtXIYjwfWGdCqRnICsZCRuHHkXdnFEMw0M2xf6uNqC8QIC
 
 -- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
 -- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
@@ -117,6 +117,80 @@ $$;
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
+
+--
+-- Name: ajustescargo; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ajustescargo (
+    id_ajuste_cargo integer NOT NULL,
+    id_ajuste integer NOT NULL,
+    id_orden integer NOT NULL,
+    id_cargo_servicio integer,
+    id_cargo_refaccion integer,
+    importe numeric(24,2) NOT NULL,
+    CONSTRAINT ajustescargo_check CHECK ((((id_cargo_servicio IS NOT NULL) AND (id_cargo_refaccion IS NULL)) OR ((id_cargo_servicio IS NULL) AND (id_cargo_refaccion IS NOT NULL)))),
+    CONSTRAINT ajustescargo_importe_check CHECK ((importe >= (0)::numeric))
+);
+
+
+--
+-- Name: ajustescargo_id_ajuste_cargo_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ajustescargo ALTER COLUMN id_ajuste_cargo ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.ajustescargo_id_ajuste_cargo_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: ajustesejecucion; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ajustesejecucion (
+    id_ajuste integer NOT NULL,
+    clave_operacion uuid NOT NULL,
+    solicitud jsonb NOT NULL,
+    id_orden integer NOT NULL,
+    id_ejecucion integer NOT NULL,
+    tipo character varying(24) NOT NULL,
+    cantidad integer NOT NULL,
+    precio_unitario numeric(10,2) NOT NULL,
+    importe numeric(24,2) NOT NULL,
+    motivo character varying(1000) NOT NULL,
+    condicion character varying(20) DEFAULT ''::character varying NOT NULL,
+    confirmar_no_utilizada boolean DEFAULT false NOT NULL,
+    usuario integer NOT NULL,
+    fecha timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT ajustesejecucion_cantidad_check CHECK ((cantidad > 0)),
+    CONSTRAINT ajustesejecucion_check CHECK ((importe = ((cantidad)::numeric * precio_unitario))),
+    CONSTRAINT ajustesejecucion_check1 CHECK (((((tipo)::text = 'correccion_servicio'::text) AND ((condicion)::text = ''::text) AND (NOT confirmar_no_utilizada)) OR (((tipo)::text = 'correccion_pieza'::text) AND ((condicion)::text = ''::text) AND confirmar_no_utilizada) OR (((tipo)::text = 'devolucion_fisica'::text) AND ((condicion)::text = ANY ((ARRAY['apta'::character varying, 'danada'::character varying, 'no_reutilizable'::character varying])::text[])) AND (NOT confirmar_no_utilizada)))),
+    CONSTRAINT ajustesejecucion_clave_operacion_check CHECK (((substr((clave_operacion)::text, 15, 1) = '4'::text) AND (substr((clave_operacion)::text, 20, 1) = ANY (ARRAY['8'::text, '9'::text, 'a'::text, 'b'::text])))),
+    CONSTRAINT ajustesejecucion_motivo_check CHECK ((length(btrim((motivo)::text)) > 0)),
+    CONSTRAINT ajustesejecucion_precio_unitario_check CHECK ((precio_unitario >= (0)::numeric)),
+    CONSTRAINT ajustesejecucion_solicitud_check CHECK ((jsonb_typeof(solicitud) = 'object'::text)),
+    CONSTRAINT ajustesejecucion_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['correccion_servicio'::character varying, 'correccion_pieza'::character varying, 'devolucion_fisica'::character varying])::text[])))
+);
+
+
+--
+-- Name: ajustesejecucion_id_ajuste_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ajustesejecucion ALTER COLUMN id_ajuste ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.ajustesejecucion_id_ajuste_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
 
 --
 -- Name: aplicacionesrefaccion; Type: TABLE; Schema: public; Owner: -
@@ -805,6 +879,40 @@ ALTER TABLE public.mecanicos ALTER COLUMN id_mecanico ADD GENERATED ALWAYS AS ID
 
 
 --
+-- Name: movimientosinventarioajuste; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.movimientosinventarioajuste (
+    id_movimiento integer NOT NULL,
+    id_ajuste integer NOT NULL,
+    id_refaccion integer NOT NULL,
+    tipo character varying(24) NOT NULL,
+    cantidad integer NOT NULL,
+    cantidad_disponible integer NOT NULL,
+    destino character varying(20) NOT NULL,
+    CONSTRAINT movimientosinventarioajuste_cantidad_check CHECK ((cantidad > 0)),
+    CONSTRAINT movimientosinventarioajuste_check CHECK (((((destino)::text = 'disponible'::text) AND (cantidad_disponible = cantidad)) OR (((destino)::text = 'no_reutilizable'::text) AND (cantidad_disponible = 0)))),
+    CONSTRAINT movimientosinventarioajuste_check1 CHECK ((((tipo)::text <> 'correccion_consumo'::text) OR ((destino)::text = 'disponible'::text))),
+    CONSTRAINT movimientosinventarioajuste_destino_check CHECK (((destino)::text = ANY ((ARRAY['disponible'::character varying, 'no_reutilizable'::character varying])::text[]))),
+    CONSTRAINT movimientosinventarioajuste_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['correccion_consumo'::character varying, 'devolucion_fisica'::character varying])::text[])))
+);
+
+
+--
+-- Name: movimientosinventarioajuste_id_movimiento_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.movimientosinventarioajuste ALTER COLUMN id_movimiento ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.movimientosinventarioajuste_id_movimiento_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: movimientosvehiculo; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1206,6 +1314,46 @@ ALTER TABLE public.vehiculos ALTER COLUMN id_vehiculo ADD GENERATED ALWAYS AS ID
 
 
 --
+-- Name: ajustescargo ajustescargo_id_ajuste_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustescargo
+    ADD CONSTRAINT ajustescargo_id_ajuste_key UNIQUE (id_ajuste);
+
+
+--
+-- Name: ajustescargo ajustescargo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustescargo
+    ADD CONSTRAINT ajustescargo_pkey PRIMARY KEY (id_ajuste_cargo);
+
+
+--
+-- Name: ajustesejecucion ajustesejecucion_clave_operacion_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustesejecucion
+    ADD CONSTRAINT ajustesejecucion_clave_operacion_key UNIQUE (clave_operacion);
+
+
+--
+-- Name: ajustesejecucion ajustesejecucion_id_ajuste_id_orden_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustesejecucion
+    ADD CONSTRAINT ajustesejecucion_id_ajuste_id_orden_key UNIQUE (id_ajuste, id_orden);
+
+
+--
+-- Name: ajustesejecucion ajustesejecucion_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustesejecucion
+    ADD CONSTRAINT ajustesejecucion_pkey PRIMARY KEY (id_ajuste);
+
+
+--
 -- Name: aplicacionesrefaccion aplicacionesrefaccion_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1502,6 +1650,22 @@ ALTER TABLE ONLY public.mecanicos
 
 
 --
+-- Name: movimientosinventarioajuste movimientosinventarioajuste_id_ajuste_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.movimientosinventarioajuste
+    ADD CONSTRAINT movimientosinventarioajuste_id_ajuste_key UNIQUE (id_ajuste);
+
+
+--
+-- Name: movimientosinventarioajuste movimientosinventarioajuste_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.movimientosinventarioajuste
+    ADD CONSTRAINT movimientosinventarioajuste_pkey PRIMARY KEY (id_movimiento);
+
+
+--
 -- Name: movimientosvehiculo movimientosvehiculo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1710,6 +1874,48 @@ ALTER TABLE ONLY public.vehiculos
 
 
 --
+-- Name: ajustes_cargo_orden_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ajustes_cargo_orden_idx ON public.ajustescargo USING btree (id_orden);
+
+
+--
+-- Name: ajustes_cargo_refaccion_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ajustes_cargo_refaccion_idx ON public.ajustescargo USING btree (id_cargo_refaccion);
+
+
+--
+-- Name: ajustes_cargo_servicio_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ajustes_cargo_servicio_idx ON public.ajustescargo USING btree (id_cargo_servicio);
+
+
+--
+-- Name: ajustes_ejecucion_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ajustes_ejecucion_idx ON public.ajustesejecucion USING btree (id_ejecucion, id_ajuste);
+
+
+--
+-- Name: ajustes_orden_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ajustes_orden_idx ON public.ajustesejecucion USING btree (id_orden);
+
+
+--
+-- Name: ajustes_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ajustes_usuario_idx ON public.ajustesejecucion USING btree (usuario);
+
+
+--
 -- Name: aplicaciones_no_duplicadas; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1885,6 +2091,13 @@ CREATE INDEX fotosrecepcion_recepcion_idx ON public.fotosrecepcion USING btree (
 
 
 --
+-- Name: movimientos_ajuste_refaccion_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX movimientos_ajuste_refaccion_idx ON public.movimientosinventarioajuste USING btree (id_refaccion);
+
+
+--
 -- Name: movimientos_destino_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2050,6 +2263,78 @@ CREATE TRIGGER orden_no_cancelar_ejecutada BEFORE UPDATE OF estado ON public.ord
 --
 
 CREATE TRIGGER ubicacion_validar_cupo BEFORE INSERT OR UPDATE ON public.ubicacionesvehiculo FOR EACH ROW EXECUTE FUNCTION public.validar_cupo_ubicacion();
+
+
+--
+-- Name: ajustescargo ajustescargo_id_ajuste_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustescargo
+    ADD CONSTRAINT ajustescargo_id_ajuste_fkey FOREIGN KEY (id_ajuste) REFERENCES public.ajustesejecucion(id_ajuste);
+
+
+--
+-- Name: ajustescargo ajustescargo_id_ajuste_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustescargo
+    ADD CONSTRAINT ajustescargo_id_ajuste_id_orden_fkey FOREIGN KEY (id_ajuste, id_orden) REFERENCES public.ajustesejecucion(id_ajuste, id_orden);
+
+
+--
+-- Name: ajustescargo ajustescargo_id_cargo_refaccion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustescargo
+    ADD CONSTRAINT ajustescargo_id_cargo_refaccion_fkey FOREIGN KEY (id_cargo_refaccion) REFERENCES public.refaccionesorden(id_refaccion_orden);
+
+
+--
+-- Name: ajustescargo ajustescargo_id_cargo_servicio_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustescargo
+    ADD CONSTRAINT ajustescargo_id_cargo_servicio_fkey FOREIGN KEY (id_cargo_servicio) REFERENCES public.detalleorden(id_detalle);
+
+
+--
+-- Name: ajustescargo ajustescargo_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustescargo
+    ADD CONSTRAINT ajustescargo_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: ajustesejecucion ajustesejecucion_id_ejecucion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustesejecucion
+    ADD CONSTRAINT ajustesejecucion_id_ejecucion_fkey FOREIGN KEY (id_ejecucion) REFERENCES public.ejecucionesorden(id_ejecucion);
+
+
+--
+-- Name: ajustesejecucion ajustesejecucion_id_ejecucion_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustesejecucion
+    ADD CONSTRAINT ajustesejecucion_id_ejecucion_id_orden_fkey FOREIGN KEY (id_ejecucion, id_orden) REFERENCES public.ejecucionesorden(id_ejecucion, id_orden);
+
+
+--
+-- Name: ajustesejecucion ajustesejecucion_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustesejecucion
+    ADD CONSTRAINT ajustesejecucion_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: ajustesejecucion ajustesejecucion_usuario_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ajustesejecucion
+    ADD CONSTRAINT ajustesejecucion_usuario_fkey FOREIGN KEY (usuario) REFERENCES public.auth_user(id);
 
 
 --
@@ -2274,6 +2559,22 @@ ALTER TABLE ONLY public.eventospresupuesto
 
 ALTER TABLE ONLY public.fotosrecepcion
     ADD CONSTRAINT fotosrecepcion_id_recepcion_fkey FOREIGN KEY (id_recepcion) REFERENCES public.recepciones(id_recepcion);
+
+
+--
+-- Name: movimientosinventarioajuste movimientosinventarioajuste_id_ajuste_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.movimientosinventarioajuste
+    ADD CONSTRAINT movimientosinventarioajuste_id_ajuste_fkey FOREIGN KEY (id_ajuste) REFERENCES public.ajustesejecucion(id_ajuste);
+
+
+--
+-- Name: movimientosinventarioajuste movimientosinventarioajuste_id_refaccion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.movimientosinventarioajuste
+    ADD CONSTRAINT movimientosinventarioajuste_id_refaccion_fkey FOREIGN KEY (id_refaccion) REFERENCES public.refacciones(id_refaccion);
 
 
 --
@@ -2520,5 +2821,5 @@ ALTER TABLE ONLY public.vehiculos
 -- PostgreSQL database dump complete
 --
 
-\unrestrict UKjxYNgbvl6tJfW3CvQVXVfkncEJL2y0U82eKIBKJivjrsL3hfZwdZPpxMQZben
+\unrestrict JxQn3kwnNve0TX7XsAtXIYjwfWGdCqRnICsZCRuHHkXdnFEMw0M2xf6uNqC8QIC
 

@@ -124,9 +124,10 @@ de datos antes de sustituir la referencia de forma atómica. La base original no
 se consulta para esta exportación.
 
 El esquema actual incluye `001`, `002`, `003`, `004`
-([clasificación/compatibilidad](CLASIFICACION_Y_COMPATIBILIDAD.md)) y `005`
-([diagnóstico/presupuesto/autorización](DIAGNOSTICO_PRESUPUESTO_AUTORIZACION.md)) y `006`
-([ejecución autorizada](EJECUCION_AUTORIZADA.md)). No ejecutar otra vez esos
+([clasificación/compatibilidad](CLASIFICACION_Y_COMPATIBILIDAD.md)), `005`
+([diagnóstico/presupuesto/autorización](DIAGNOSTICO_PRESUPUESTO_AUTORIZACION.md)), `006`
+([ejecución autorizada](EJECUCION_AUTORIZADA.md)) y `007`
+([correcciones/devoluciones](CORRECCIONES_Y_DEVOLUCIONES.md)). No ejecutar otra vez esos
 incrementales sobre la referencia actual ya cargada. Para recuperar una base con
 datos, restaurar un respaldo en una base nueva y aplicar únicamente los cambios
 que falten, siguiendo las guardas de `.env.pruebas`; luego verificar estructura,

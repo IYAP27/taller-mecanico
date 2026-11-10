@@ -5,6 +5,15 @@ Checkpoint previo: `checkpoint/antes-ejecucion-20261109`, sobre `5a1e29c`.
 La base original no se modificó. No se instalaron paquetes ni se ejecutaron
 migraciones; se conserva `managed=False`.
 
+## Etapa posterior: correcciones y devoluciones
+
+Desde SQL `007`, [Correcciones y devoluciones](CORRECCIONES_Y_DEVOLUCIONES.md)
+permite ajustes vinculados a ejecuciones, sin editar/borrar el original. Los
+cargos se presentan brutos, ajustados y netos; inventario agrega solo reintegros
+aptos. La cancelación continúa bloqueada y no se implementaron reembolsos. Las
+reglas y resultados de abajo describen la etapa `006`; el documento nuevo explica
+la ampliación actual de cálculos e historial.
+
 ## Probar en pantalla
 
 Recargar `http://localhost:5173` e iniciar sesión con una cuenta activa que ya

@@ -4,7 +4,7 @@ export function leerOperacion(storage, orden, usuario) {
   const raw = storage.getItem(espacioOperacion(orden, usuario))
   if (!raw) return null
   const operation = JSON.parse(raw)
-  if (operation.id_orden !== orden || !operation.clave_operacion || !operation.id_partida || !operation.cantidad) {
+  if (operation.id_orden !== orden || !operation.clave_operacion || (!operation.id_partida && !operation.id_ejecucion) || (operation.id_partida && operation.id_ejecucion) || !operation.cantidad) {
     throw new Error('La operación pendiente no es válida. Conserva la clave y consulta al administrador.')
   }
   return operation

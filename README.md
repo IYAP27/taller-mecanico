@@ -3,7 +3,7 @@
 Aplicación con React/Vite, Django/DRF y PostgreSQL. Incluye respaldo, configuración
 de pruebas, clientes ampliados, recepción con fotos privadas y áreas/ubicación
 física de vehículos, clasificación/compatibilidad de refacciones y diagnóstico,
-presupuesto versionado, decisión manual y ejecución desde lo autorizado en la orden. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
+presupuesto versionado, decisión manual, ejecución autorizada y correcciones/devoluciones en la orden. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
 la base original conserva su esquema y sus datos anteriores.
 
 ## Estructura
@@ -102,7 +102,7 @@ no crea bases ni tablas al importar la configuración.
 ## Compatibilidad con la base original
 
 Esta revisión requiere `001` (clientes), `002` (recepción), `003` (áreas/ubicación),
-`004` (clasificación/compatibilidad), `005` (diagnóstico/presupuesto/autorización) y `006` (ejecución autorizada). Usar siempre
+`004` (clasificación/compatibilidad), `005` (diagnóstico/presupuesto/autorización), `006` (ejecución autorizada) y `007` (correcciones/devoluciones). Usar siempre
 `--settings=config.settings_test` al iniciarla: la base original aún tiene el
 esquema previo. El arranque con `config.settings` corresponde a la revisión
 anterior del código. No se debe aplicar el SQL nuevo a la base original.
@@ -247,3 +247,20 @@ Con ejecuciones previas, una versión nueva empieza vacía y requiere confirmar
 el alcance adicional antes de emitir. No se copian pendientes ni cantidades ya
 realizadas. Consultar [Ejecución autorizada](docs/EJECUCION_AUTORIZADA.md) para
 SQL `006`, permisos, reintentos, límites de recuperación y pruebas.
+
+
+## Correcciones y devoluciones
+
+**Detalle → Ejecución → Historial** permite corregir servicios registrados por
+error, corregir piezas realmente no utilizadas con confirmación explícita, o
+registrar devoluciones físicas con condición. Cada ajuste conserva el origen,
+reduce el cargo al precio original y registra su efecto de inventario por separado.
+Solo las piezas no utilizadas o devueltas aptas vuelven a disponibilidad.
+
+Las cantidades históricas y cargos originales no se editan. Se muestran cantidades
+revertidas/netas y cargos netos, sin reabrir lo autorizado ni duplicar movimientos.
+El saldo a favor queda pendiente de resolver: no hay reembolsos ni cambios de pagos.
+Cancelación y operaciones nuevas en órdenes terminadas/canceladas siguen bloqueadas.
+
+Consultar [Correcciones y devoluciones](docs/CORRECCIONES_Y_DEVOLUCIONES.md) para
+SQL `007`, permisos existentes, fórmulas, reintentos y pasos de prueba.

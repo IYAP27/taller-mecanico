@@ -159,3 +159,6 @@ td:last-child button:last-child:not(:first-child):hover:not(:disabled) { backgro
 .presupuesto-cifras dd { font-size: clamp(17px, 3vw, 22px); }
 
 .ejecucion-version { margin-block: 20px; padding: 14px; border: 1px solid var(--borde); border-radius: 8px; min-width: 0; }
+
+.ajuste-formulario { display: block; margin-block: 20px; }
+.ajuste-formulario .presupuesto-aviso { grid-column: 1 / -1; }

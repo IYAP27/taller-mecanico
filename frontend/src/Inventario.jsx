@@ -55,7 +55,7 @@ export default function Inventario({ solicitar }) {
 
       <p>
         Disponible = unidades compradas menos unidades asignadas
-        a órdenes no canceladas.
+        a órdenes no canceladas, más reintegros aptos por corrección o devolución. Las piezas dañadas o no reutilizables no aumentan disponibles.
       </p>
 
       {error && <p role="alert">{error}</p>}
@@ -74,7 +74,9 @@ export default function Inventario({ solicitar }) {
               <th scope="col">Categoría</th>
               <th scope="col">Clasificación y aplicaciones</th>
               <th scope="col">Compradas</th>
-              <th scope="col">Asignadas</th>
+              <th scope="col">Asignadas históricas</th>
+              <th scope="col">Reintegradas disponibles</th>
+              <th scope="col">Devueltas no reutilizables</th>
               <th scope="col">Disponibles</th>
               <th scope="col">Mínimo</th>
               <th scope="col">Estado</th>
@@ -90,6 +92,8 @@ export default function Inventario({ solicitar }) {
                 <td><CompatibilidadRefaccion refaccion={refaccion} /></td>
                 <td>{refaccion.entradas_compras}</td>
                 <td>{refaccion.unidades_asignadas}</td>
+                <td>{refaccion.unidades_reintegradas}</td>
+                <td>{refaccion.unidades_no_reutilizables}</td>
                 <td><strong>{refaccion.disponible}</strong></td>
                 <td>{refaccion.stock_minimo}</td>
                 <td>{estado(refaccion)}</td>

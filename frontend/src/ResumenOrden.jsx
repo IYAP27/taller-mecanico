@@ -38,9 +38,11 @@ export default function ResumenOrden({ orden, solicitar, onCerrar }) {
 
   const conceptos = resumen
     ? [
-        ['Servicios', resumen.total_servicios],
-        ['Refacciones', resumen.total_refacciones],
-        ['Total de la orden', resumen.total_orden],
+        ['Cargos originales', resumen.total_bruto],
+        ['Reducciones por ajustes', resumen.total_ajustes],
+        ['Servicios netos', resumen.total_servicios],
+        ['Refacciones netas', resumen.total_refacciones],
+        ['Total neto de la orden', resumen.total_orden],
         ['Pagos recibidos', resumen.pagos_recibidos],
         ['Saldo pendiente', resumen.saldo_pendiente],
         ['Saldo a favor', resumen.saldo_a_favor],
@@ -94,6 +96,9 @@ export default function ResumenOrden({ orden, solicitar, onCerrar }) {
         )}
       </div>
 
+      {resumen?.saldo_favor_pendiente_resolver && !error && <p role="status" className="presupuesto-aviso">
+        Saldo a favor pendiente de resolver. La reducción del cargo no registra un reembolso ni modifica los pagos.
+      </p>}
       <p>
         Los importes se consultan al abrir este panel.
         Si modificas los servicios o las refacciones,

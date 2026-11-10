@@ -263,6 +263,24 @@ class CargoOrigenSerializer(serializers.ModelSerializer):
     presupuesto_version = serializers.IntegerField(source="ejecucion.partida.presupuesto.version", read_only=True, allow_null=True)
     descripcion = serializers.SerializerMethodField()
     subtotal = serializers.SerializerMethodField()
+    cantidad_revertida = serializers.SerializerMethodField()
+    cantidad_neta = serializers.SerializerMethodField()
+    importe_ajustado = serializers.SerializerMethodField()
+    subtotal_neto = serializers.SerializerMethodField()
+
+    def get_cantidad_revertida(self,obj):
+        from django.db.models import Sum
+        return (obj.ejecucion.ajustes.aggregate(n=Sum('cantidad'))['n'] or 0) if obj.ejecucion_id else 0
+
+    def get_cantidad_neta(self,obj):
+        return obj.cantidad-self.get_cantidad_revertida(obj)
+
+    def get_importe_ajustado(self,obj):
+        from django.db.models import Sum
+        return format(obj.ajustes_cargo.aggregate(n=Sum('importe'))['n'] or Decimal('0.00'),'.2f')
+
+    def get_subtotal_neto(self,obj):
+        return format(obj.cantidad*obj.precio_unitario-Decimal(self.get_importe_ajustado(obj)),'.2f')
 
     def get_origen(self, obj):
         return "ejecucion_autorizada" if obj.ejecucion_id else "historico_sin_evidencia_de_autorizacion"
@@ -285,7 +303,7 @@ class DetalleOrdenSerializer(CargoOrigenSerializer):
     class Meta:
         model = Detalleorden
         fields = ["id_detalle", "id_orden", "id_servicio", "servicio_descripcion", "descripcion",
-                  "cantidad", "precio_unitario", "subtotal", "origen", "ejecucion_id", "partida_id", "presupuesto_version"]
+                  "cantidad", "cantidad_revertida", "cantidad_neta", "precio_unitario", "subtotal", "importe_ajustado", "subtotal_neto", "origen", "ejecucion_id", "partida_id", "presupuesto_version"]
         read_only_fields = fields
 
 
@@ -308,7 +326,7 @@ class RefaccionOrdenSerializer(CargoOrigenSerializer):
     class Meta:
         model = Refaccionesorden
         fields = ["id_refaccion_orden", "id_orden", "id_refaccion", "refaccion_nombre", "refaccion_codigo", "descripcion",
-                  "cantidad", "precio_unitario", "subtotal", "origen", "ejecucion_id", "partida_id", "presupuesto_version", "historial_compatibilidad"]
+                  "cantidad", "cantidad_revertida", "cantidad_neta", "precio_unitario", "subtotal", "importe_ajustado", "subtotal_neto", "origen", "ejecucion_id", "partida_id", "presupuesto_version", "historial_compatibilidad"]
         read_only_fields = fields
 
 class PagoSerializer(serializers.ModelSerializer):
