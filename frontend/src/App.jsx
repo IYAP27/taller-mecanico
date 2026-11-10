@@ -86,7 +86,9 @@ async function solicitar(url, opciones = {}) {
         `${campo}: ${Array.isArray(mensajes) ? mensajes.join(' ') : String(mensajes)}`
       )).join(' ')
       : ''
-    throw new Error(detalle || campos || `Error en la solicitud (${respuesta.status}).`)
+    const error = new Error(detalle || campos || `Error en la solicitud (${respuesta.status}).`)
+    error.estado = respuesta.status
+    throw error
   }
 
   if (!datos) throw new Error('El servidor no devolvió una respuesta JSON.')

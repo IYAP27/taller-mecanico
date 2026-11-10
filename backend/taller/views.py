@@ -299,6 +299,8 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
         with transaction.atomic():
             lock_yard()
             fresh = Ordenestrabajo.objects.select_for_update().get(pk=serializer.instance.pk)
+            if serializer.validated_data.get("estado", fresh.estado) == "Cancelada" and fresh.ejecuciones.exists():
+                raise ValidationError({"estado": "No se puede cancelar una orden con ejecuciones. Falta implementar anulaciones y devoluciones."})
             if "id_vehiculo" in serializer.validated_data:
                 if (serializer.validated_data["id_vehiculo"].pk != fresh.id_vehiculo_id
                     and fresh.presupuestos.exists()):
@@ -340,7 +342,7 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
                     "detail": (
                         "No se puede eliminar una orden que tiene "
                         "servicios, refacciones, pagos o diagnósticos "
-                        "asociados, una recepción o historial de ubicación."
+                        "asociados, una recepción, presupuesto, ejecución o historial de ubicación."
                     )
                 },
                 status=status.HTTP_409_CONFLICT,
@@ -404,10 +406,10 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
             "saldo_a_favor": format(saldo_a_favor, ".2f"),
         })
 
-class DetalleOrdenViewSet(viewsets.ModelViewSet):
+class DetalleOrdenViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = (
         Detalleorden.objects
-        .select_related("id_orden", "id_servicio")
+        .select_related("id_orden", "id_servicio", "ejecucion__partida__presupuesto")
         .order_by("id_detalle")
     )
     serializer_class = DetalleOrdenSerializer
@@ -435,10 +437,10 @@ class DetalleOrdenViewSet(viewsets.ModelViewSet):
 
         return queryset.filter(id_orden_id=id_orden)
 
-class RefaccionOrdenViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin, viewsets.ModelViewSet):
+class RefaccionOrdenViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = (
         Refaccionesorden.objects
-        .select_related("id_orden__id_vehiculo", "id_refaccion")
+        .select_related("id_orden__id_vehiculo", "id_refaccion", "ejecucion__partida__presupuesto")
         .prefetch_related("id_refaccion__aplicaciones", "validaciones_compatibilidad")
         .order_by("id_refaccion_orden")
     )

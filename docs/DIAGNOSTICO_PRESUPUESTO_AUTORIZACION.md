@@ -6,6 +6,15 @@ El cambio `005` se aplicó únicamente a la base seleccionada por
 Se conservaron el esquema y los registros de la base original. No se ejecutaron
 migraciones ni se instalaron paquetes.
 
+## Etapa posterior: ejecución
+
+Desde SQL `006`, [Ejecución autorizada](EJECUCION_AUTORIZADA.md) permite registrar
+servicios realizados y piezas utilizadas. Cotizar/autorizar siguen sin generar
+cargos. Los antiguos formularios de cargos son de consulta. Si ya existen
+ejecuciones, una nueva versión empieza vacía y requiere revisar el alcance
+adicional, sin copiar pendientes. Las verificaciones de esta página describen
+la etapa `005`; el documento nuevo explica el flujo actual y sus pruebas.
+
 ## Probar el flujo en pantalla
 
 Abrir `http://localhost:5173`, recargar e iniciar sesión con una cuenta que ya

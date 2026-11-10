@@ -27,6 +27,7 @@ export default function PresupuestoOrden({ orden, solicitar, permisos, onCambios
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [cambios, setCambios] = useState(false)
+  const [alcanceAdicional, setAlcanceAdicional] = useState(false)
   const [revision, setRevision] = useState(0)
   const [decision, setDecision] = useState({ decision: 'Autorizado', persona: '', medio: '', observacion: '' })
 
@@ -36,7 +37,7 @@ export default function PresupuestoOrden({ orden, solicitar, permisos, onCambios
   }, [cambios, onCambios])
 
   function abrir(budget) {
-    setActual(budget); setPartidas(budget ? formulario(budget) : []); setCambios(false)
+    setActual(budget); setPartidas(budget ? formulario(budget) : []); setCambios(false); setAlcanceAdicional(false)
     setDecision({ decision: 'Autorizado', persona: '', medio: '', observacion: '' })
   }
 
@@ -99,7 +100,7 @@ export default function PresupuestoOrden({ orden, solicitar, permisos, onCambios
       descripcion: line.descripcion, confirmar_compatibilidad: line.confirmar_compatibilidad,
       observacion_compatibilidad: line.observacion_compatibilidad,
     }))
-    ejecutar(`/api/presupuestos/${actual.id_presupuesto}/`, { revision: actual.revision, partidas: payload }, 'PUT', 'Borrador guardado. Importes calculados por el servidor.')
+    ejecutar(`/api/presupuestos/${actual.id_presupuesto}/`, { revision: actual.revision, partidas: payload, confirmar_alcance_adicional: alcanceAdicional }, 'PUT', 'Borrador guardado. Importes calculados por el servidor.')
   }
 
   function elegir(budget) {
@@ -114,7 +115,7 @@ export default function PresupuestoOrden({ orden, solicitar, permisos, onCambios
   return <section aria-label={`Presupuesto de orden ${orden.id_orden}`}>
     <h3>Presupuesto y decisión del cliente</h3>
     <p className="presupuesto-aviso"><strong>Cotizar y autorizar no registra ejecución ni consume o reserva inventario.</strong>
-      {' '}Los servicios, piezas asignadas, pagos y total actual de la orden se administran por separado.</p>
+      {' '}Los servicios y piezas se registran desde Ejecución; los pagos se administran en su sección.</p>
     <div className="presupuesto-acciones">
       <button type="button" onClick={actualizar} disabled={bloqueado}>Actualizar presupuestos</button>
       {permisos.crear && !borrador && <button type="button" disabled={bloqueado}
@@ -181,6 +182,11 @@ export default function PresupuestoOrden({ orden, solicitar, permisos, onCambios
             </fieldset>
           })}
           <button type="button" disabled={partidas.length >= 200} onClick={() => { setCambios(true); setPartidas((lines) => [...lines, nuevaPartida()]) }}>Agregar partida</button>
+          {actual.hay_ejecuciones && <div className="compatibilidad-confirmacion">
+            <p>Esta orden ya tiene ejecuciones. La nueva versión debe cotizar solo trabajo adicional, sin volver a incluir lo realizado ni trasladar pendientes automáticamente.</p>
+            <label htmlFor="presupuesto-alcance-adicional"><input id="presupuesto-alcance-adicional" type="checkbox" required checked={alcanceAdicional}
+              onChange={(e) => { setAlcanceAdicional(e.target.checked); setCambios(true) }} />Confirmo que revisé lo ejecutado y que estas partidas corresponden a alcance adicional.</label>
+          </div>}
           <button type="submit" disabled={hayIncompatible}>Guardar borrador</button>
           {hayIncompatible && <p role="alert">Revisa las partidas incompatibles antes de guardar.</p>}
         </fieldset>
@@ -208,7 +214,7 @@ export default function PresupuestoOrden({ orden, solicitar, permisos, onCambios
           onClick={() => { if (window.confirm(`¿Emitir la versión ${actual.version}? Su contenido quedará fijo y sustituirá la versión vigente.`))
             ejecutar(`/api/presupuestos/${actual.id_presupuesto}/emitir/`, { revision: actual.revision }, 'POST', 'Versión emitida, pendiente de autorización. No se registró ejecución.') }}>Emitir versión para el cliente</button>}
         {actual.estado !== 'Borrador' && permisos.crear && <button type="button" disabled={bloqueado || Boolean(borrador)}
-          onClick={() => ejecutar(`/api/presupuestos/${actual.id_presupuesto}/nueva-version/`, {}, 'POST', 'Nueva versión en borrador. La anterior sigue vigente hasta emitir esta.')}>Crear nueva versión desde esta</button>}
+          onClick={() => ejecutar(`/api/presupuestos/${actual.id_presupuesto}/nueva-version/`, {}, 'POST', 'Nueva versión en borrador. La anterior sigue vigente hasta emitir esta. Si hay ejecuciones, el borrador comienza vacío para definir solo trabajo adicional.')}>{actual.hay_ejecuciones ? 'Nueva versión de trabajo adicional (vacía)' : 'Crear nueva versión desde esta'}</button>}
       </div>
       {actual.estado === 'Pendiente de autorización' && permisos.crear && <form onSubmit={(e) => {
         e.preventDefault()

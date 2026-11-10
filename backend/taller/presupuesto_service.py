@@ -85,15 +85,28 @@ def replace_lines(budget, prepared):
     budget.total = sum((line['subtotal'] for line in prepared), Decimal('0.00'))
 
 
-def create_draft(order_id, actor, values=None, source=None):
+def execution_scope(order, confirmed=False):
+    last = order.ejecuciones.aggregate(last=Max('id_ejecucion'))['last'] or 0
+    if last and not confirmed:
+        raise BudgetConflict('La orden ya tiene ejecuciones. Revisa y confirma que estas partidas son trabajo adicional; no copies pendientes ni cantidades ya realizadas.')
+    return {'ultima_ejecucion_considerada':last,'alcance_adicional_confirmado':bool(last and confirmed)}
+
+
+def create_draft(order_id, actor, values=None, source=None, confirmar_alcance_adicional=False):
     order = get_order(order_id)
     if Presupuestos.objects.filter(id_orden=order, estado=BORRADOR).exists():
         raise BudgetConflict('La orden ya tiene un borrador. Continúa editándolo.')
     version = (Presupuestos.objects.filter(id_orden=order).aggregate(value=Max('version'))['value'] or 0)+1
-    prepared = prepare_lines(values or [], order) if source is None else None
+    has_execution = order.ejecuciones.exists()
+    if has_execution and source is not None:
+        source_lines_copied = False
+    else:
+        source_lines_copied = source is not None
+    scope = execution_scope(order, confirmar_alcance_adicional) if values else {}
+    prepared = prepare_lines(values or [], order) if not source_lines_copied else None
     budget = Presupuestos.objects.create(id_orden=order, version=version, creado_por=actor,
-                                        contexto=contexto_orden(order), origen=source)
-    if source is None:
+                                        contexto={**contexto_orden(order),**scope}, origen=source)
+    if not source_lines_copied:
         replace_lines(budget, prepared)
     else:
         # Copiar contenido y precios sin consultar precios actuales ni inventar confirmaciones.
@@ -109,18 +122,19 @@ def create_draft(order_id, actor, values=None, source=None):
                 precio_unitario=old.precio_unitario, subtotal=old.subtotal, compatibilidad=compatibility)
         budget.total = source.total
     budget.save(update_fields=['total'])
-    event(budget, actor, 'creado', origen=source.pk if source else None)
+    event(budget, actor, 'creado', origen=source.pk if source else None, partidas_copiadas=source_lines_copied)
     return budget
 
 
-def save_draft(budget, actor, revision, values):
+def save_draft(budget, actor, revision, values, confirmar_alcance_adicional=False):
     check_revision(budget, revision)
     if budget.estado != BORRADOR:
         raise BudgetConflict('Una versión emitida no se edita. Crea una nueva versión.')
     order = get_order(budget.id_orden_id)
+    scope = execution_scope(order, confirmar_alcance_adicional) if values else {}
     prepared = prepare_lines(values, order)
     replace_lines(budget, prepared)
-    budget.contexto = contexto_orden(order)
+    budget.contexto = {**contexto_orden(order),**scope}
     budget.revision += 1
     budget.save(update_fields=['total', 'contexto', 'revision'])
     event(budget, actor, 'actualizado', BORRADOR, revision=budget.revision, total=str(budget.total))
@@ -135,6 +149,9 @@ def issue(budget, actor, revision):
     lines = list(budget.partidas.all())
     if not lines:
         raise ValidationError({'partidas': 'Agrega al menos una partida antes de emitir.'})
+    last = order.ejecuciones.aggregate(last=Max('id_ejecucion'))['last'] or 0
+    if last and (budget.contexto.get('ultima_ejecucion_considerada') != last or not budget.contexto.get('alcance_adicional_confirmado')):
+        raise BudgetConflict('Hay ejecuciones que deben revisarse antes de emitir. Guarda el borrador confirmando solo el trabajo adicional.')
     # Releer la compatibilidad actual bajo el mismo bloqueo. El precio/descripcion son los cotizados.
     for line in lines:
         if line.tipo == 'refaccion':
@@ -151,7 +168,7 @@ def issue(budget, actor, revision):
         event(old, actor, 'sustituido', previous, sustituido_por=budget.pk)
     budget.estado = PENDIENTE
     budget.emitido_en = timezone.now(); budget.emitido_por = actor
-    budget.contexto = contexto_orden(order); budget.revision += 1
+    budget.contexto = {**contexto_orden(order), **execution_scope(order, bool(last))}; budget.revision += 1
     budget.save(update_fields=['estado', 'emitido_en', 'emitido_por', 'contexto', 'revision'])
     event(budget, actor, 'emitido', BORRADOR, version=budget.version, total=str(budget.total))
     return budget

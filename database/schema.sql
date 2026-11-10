@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict m8T52hz7IJMrVjIKDfjRnaAJK3gWgjSL8WAlcWQhSOFq353UfWT4GEMcfjvEIaJ
+\restrict UKjxYNgbvl6tJfW3CvQVXVfkncEJL2y0U82eKIBKJivjrsL3hfZwdZPpxMQZben
 
 -- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
 -- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
@@ -32,6 +32,22 @@ BEGIN
            OR EXISTS (SELECT 1 FROM public.ubicacionesvehiculo WHERE id_orden=OLD.id_orden) THEN
             RAISE EXCEPTION 'La orden tiene historial físico; conserva su vehículo' USING ERRCODE='23514';
         END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: impedir_cancelar_con_ejecuciones(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.impedir_cancelar_con_ejecuciones() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF NEW.estado='Cancelada' AND EXISTS(SELECT 1 FROM public.ejecucionesorden WHERE id_orden=NEW.id_orden) THEN
+        RAISE EXCEPTION 'Una orden con ejecuciones no puede cancelarse sin tratamiento de anulaciones' USING ERRCODE='23514';
     END IF;
     RETURN NEW;
 END;
@@ -508,6 +524,7 @@ CREATE TABLE public.detalleorden (
     id_servicio integer NOT NULL,
     cantidad integer NOT NULL,
     precio_unitario numeric(10,2) NOT NULL,
+    id_ejecucion integer,
     CONSTRAINT detalleorden_cantidad_check CHECK ((cantidad > 0)),
     CONSTRAINT detalleorden_precio_unitario_check CHECK ((precio_unitario >= (0)::numeric))
 );
@@ -646,6 +663,50 @@ CREATE TABLE public.django_session (
     session_key character varying(40) NOT NULL,
     session_data text NOT NULL,
     expire_date timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: ejecucionesorden; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ejecucionesorden (
+    id_ejecucion integer NOT NULL,
+    clave_operacion uuid NOT NULL,
+    solicitud jsonb NOT NULL,
+    id_orden integer NOT NULL,
+    id_partida integer NOT NULL,
+    usuario integer NOT NULL,
+    fecha timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    cantidad integer NOT NULL,
+    tipo character varying(10) NOT NULL,
+    codigo character varying(30) DEFAULT ''::character varying NOT NULL,
+    descripcion character varying(1000) NOT NULL,
+    precio_unitario numeric(10,2) NOT NULL,
+    subtotal numeric(24,2) NOT NULL,
+    compatibilidad jsonb,
+    CONSTRAINT ejecucionesorden_cantidad_check CHECK ((cantidad > 0)),
+    CONSTRAINT ejecucionesorden_check CHECK ((subtotal = ((cantidad)::numeric * precio_unitario))),
+    CONSTRAINT ejecucionesorden_check1 CHECK (((((tipo)::text = 'servicio'::text) AND (compatibilidad IS NULL)) OR (((tipo)::text = 'refaccion'::text) AND (compatibilidad IS NOT NULL) AND (jsonb_typeof(compatibilidad) = 'object'::text)))),
+    CONSTRAINT ejecucionesorden_clave_operacion_check CHECK (((substr((clave_operacion)::text, 15, 1) = '4'::text) AND (substr((clave_operacion)::text, 20, 1) = ANY (ARRAY['8'::text, '9'::text, 'a'::text, 'b'::text])))),
+    CONSTRAINT ejecucionesorden_descripcion_check CHECK ((length(btrim((descripcion)::text)) > 0)),
+    CONSTRAINT ejecucionesorden_precio_unitario_check CHECK ((precio_unitario >= (0)::numeric)),
+    CONSTRAINT ejecucionesorden_solicitud_check CHECK ((jsonb_typeof(solicitud) = 'object'::text)),
+    CONSTRAINT ejecucionesorden_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['servicio'::character varying, 'refaccion'::character varying])::text[])))
+);
+
+
+--
+-- Name: ejecucionesorden_id_ejecucion_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ejecucionesorden ALTER COLUMN id_ejecucion ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.ejecucionesorden_id_ejecucion_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -1022,6 +1083,7 @@ CREATE TABLE public.refaccionesorden (
     id_refaccion integer NOT NULL,
     cantidad integer NOT NULL,
     precio_unitario numeric(10,2) NOT NULL,
+    id_ejecucion integer,
     CONSTRAINT refaccionesorden_cantidad_check CHECK ((cantidad > 0)),
     CONSTRAINT refaccionesorden_precio_unitario_check CHECK ((precio_unitario >= (0)::numeric))
 );
@@ -1320,6 +1382,14 @@ ALTER TABLE ONLY public.detallecompra
 
 
 --
+-- Name: detalleorden detalleorden_id_ejecucion_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.detalleorden
+    ADD CONSTRAINT detalleorden_id_ejecucion_key UNIQUE (id_ejecucion);
+
+
+--
 -- Name: detalleorden detalleorden_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1373,6 +1443,30 @@ ALTER TABLE ONLY public.django_migrations
 
 ALTER TABLE ONLY public.django_session
     ADD CONSTRAINT django_session_pkey PRIMARY KEY (session_key);
+
+
+--
+-- Name: ejecucionesorden ejecucionesorden_clave_operacion_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ejecucionesorden
+    ADD CONSTRAINT ejecucionesorden_clave_operacion_key UNIQUE (clave_operacion);
+
+
+--
+-- Name: ejecucionesorden ejecucionesorden_id_ejecucion_id_orden_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ejecucionesorden
+    ADD CONSTRAINT ejecucionesorden_id_ejecucion_id_orden_key UNIQUE (id_ejecucion, id_orden);
+
+
+--
+-- Name: ejecucionesorden ejecucionesorden_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ejecucionesorden
+    ADD CONSTRAINT ejecucionesorden_pkey PRIMARY KEY (id_ejecucion);
 
 
 --
@@ -1544,6 +1638,14 @@ ALTER TABLE ONLY public.refacciones
 
 
 --
+-- Name: refaccionesorden refaccionesorden_id_ejecucion_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.refaccionesorden
+    ADD CONSTRAINT refaccionesorden_id_ejecucion_key UNIQUE (id_ejecucion);
+
+
+--
 -- Name: refaccionesorden refaccionesorden_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1581,22 +1683,6 @@ ALTER TABLE ONLY public.ubicacionesvehiculo
 
 ALTER TABLE ONLY public.detallecompra
     ADD CONSTRAINT uq_detallecompra UNIQUE (id_compra, id_refaccion);
-
-
---
--- Name: detalleorden uq_detalleorden; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.detalleorden
-    ADD CONSTRAINT uq_detalleorden UNIQUE (id_orden, id_servicio);
-
-
---
--- Name: refaccionesorden uq_refaccionesorden; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.refaccionesorden
-    ADD CONSTRAINT uq_refaccionesorden UNIQUE (id_orden, id_refaccion);
 
 
 --
@@ -1757,6 +1843,27 @@ CREATE INDEX django_session_session_key_c0390e0f_like ON public.django_session U
 
 
 --
+-- Name: ejecuciones_orden_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ejecuciones_orden_idx ON public.ejecucionesorden USING btree (id_orden, id_ejecucion);
+
+
+--
+-- Name: ejecuciones_partida_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ejecuciones_partida_idx ON public.ejecucionesorden USING btree (id_partida);
+
+
+--
+-- Name: ejecuciones_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ejecuciones_usuario_idx ON public.ejecucionesorden USING btree (usuario);
+
+
+--
 -- Name: eventos_presupuesto_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1876,6 +1983,20 @@ CREATE INDEX ubicaciones_area_idx ON public.ubicacionesvehiculo USING btree (id_
 
 
 --
+-- Name: uq_detalleorden_historico; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_detalleorden_historico ON public.detalleorden USING btree (id_orden, id_servicio) WHERE (id_ejecucion IS NULL);
+
+
+--
+-- Name: uq_refaccionesorden_historico; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_refaccionesorden_historico ON public.refaccionesorden USING btree (id_orden, id_refaccion) WHERE (id_ejecucion IS NULL);
+
+
+--
 -- Name: validaciones_detalle_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1915,6 +2036,13 @@ CREATE TRIGGER area_validar_ocupacion BEFORE DELETE OR UPDATE ON public.areastal
 --
 
 CREATE TRIGGER orden_conservar_vehiculo BEFORE UPDATE OF id_vehiculo ON public.ordenestrabajo FOR EACH ROW EXECUTE FUNCTION public.conservar_vehiculo_historial();
+
+
+--
+-- Name: ordenestrabajo orden_no_cancelar_ejecutada; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER orden_no_cancelar_ejecutada BEFORE UPDATE OF estado ON public.ordenestrabajo FOR EACH ROW EXECUTE FUNCTION public.impedir_cancelar_con_ejecuciones();
 
 
 --
@@ -2021,6 +2149,14 @@ ALTER TABLE ONLY public.decisionespresupuesto
 
 
 --
+-- Name: detalleorden detalle_ejecucion_orden_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.detalleorden
+    ADD CONSTRAINT detalle_ejecucion_orden_fk FOREIGN KEY (id_ejecucion, id_orden) REFERENCES public.ejecucionesorden(id_ejecucion, id_orden);
+
+
+--
 -- Name: detallecompra detallecompra_id_compra_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2034,6 +2170,14 @@ ALTER TABLE ONLY public.detallecompra
 
 ALTER TABLE ONLY public.detallecompra
     ADD CONSTRAINT detallecompra_id_refaccion_fkey FOREIGN KEY (id_refaccion) REFERENCES public.refacciones(id_refaccion);
+
+
+--
+-- Name: detalleorden detalleorden_id_ejecucion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.detalleorden
+    ADD CONSTRAINT detalleorden_id_ejecucion_fkey FOREIGN KEY (id_ejecucion) REFERENCES public.ejecucionesorden(id_ejecucion);
 
 
 --
@@ -2082,6 +2226,30 @@ ALTER TABLE ONLY public.django_admin_log
 
 ALTER TABLE ONLY public.django_admin_log
     ADD CONSTRAINT django_admin_log_user_id_c564eba6_fk_auth_user_id FOREIGN KEY (user_id) REFERENCES public.auth_user(id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: ejecucionesorden ejecucionesorden_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ejecucionesorden
+    ADD CONSTRAINT ejecucionesorden_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: ejecucionesorden ejecucionesorden_id_partida_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ejecucionesorden
+    ADD CONSTRAINT ejecucionesorden_id_partida_fkey FOREIGN KEY (id_partida) REFERENCES public.partidaspresupuesto(id_partida);
+
+
+--
+-- Name: ejecucionesorden ejecucionesorden_usuario_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ejecucionesorden
+    ADD CONSTRAINT ejecucionesorden_usuario_fkey FOREIGN KEY (usuario) REFERENCES public.auth_user(id);
 
 
 --
@@ -2237,11 +2405,27 @@ ALTER TABLE ONLY public.recepciones
 
 
 --
+-- Name: refaccionesorden refaccion_ejecucion_orden_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.refaccionesorden
+    ADD CONSTRAINT refaccion_ejecucion_orden_fk FOREIGN KEY (id_ejecucion, id_orden) REFERENCES public.ejecucionesorden(id_ejecucion, id_orden);
+
+
+--
 -- Name: refacciones refacciones_id_categoria_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.refacciones
     ADD CONSTRAINT refacciones_id_categoria_fkey FOREIGN KEY (id_categoria) REFERENCES public.categoriasrefacciones(id_categoria);
+
+
+--
+-- Name: refaccionesorden refaccionesorden_id_ejecucion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.refaccionesorden
+    ADD CONSTRAINT refaccionesorden_id_ejecucion_fkey FOREIGN KEY (id_ejecucion) REFERENCES public.ejecucionesorden(id_ejecucion);
 
 
 --
@@ -2336,5 +2520,5 @@ ALTER TABLE ONLY public.vehiculos
 -- PostgreSQL database dump complete
 --
 
-\unrestrict m8T52hz7IJMrVjIKDfjRnaAJK3gWgjSL8WAlcWQhSOFq353UfWT4GEMcfjvEIaJ
+\unrestrict UKjxYNgbvl6tJfW3CvQVXVfkncEJL2y0U82eKIBKJivjrsL3hfZwdZPpxMQZben
 

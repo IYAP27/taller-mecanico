@@ -74,11 +74,13 @@ class LineInputSerializer(serializers.Serializer):
 class DraftCreateSerializer(serializers.Serializer):
     id_orden = serializers.IntegerField(min_value=1, max_value=2147483647)
     partidas = LineInputSerializer(many=True, required=False, max_length=200)
+    confirmar_alcance_adicional = serializers.BooleanField(required=False,default=False)
 
 
 class DraftUpdateSerializer(serializers.Serializer):
     revision = serializers.IntegerField(min_value=1)
     partidas = LineInputSerializer(many=True, max_length=200)
+    confirmar_alcance_adicional = serializers.BooleanField(required=False,default=False)
 
 
 class RevisionSerializer(serializers.Serializer):
@@ -102,6 +104,7 @@ def read_budget(budget):
         'creado_en':budget.creado_en, 'creado_por':budget.creado_por_id,
         'emitido_en':budget.emitido_en, 'emitido_por':budget.emitido_por_id,
         'origen':budget.origen_id, 'contexto':budget.contexto,
+        'hay_ejecuciones':budget.id_orden.ejecuciones.exists(),
         'partidas':[{'id_partida':line.pk,'tipo':line.tipo,'id_servicio':line.servicio_id,
             'id_refaccion':line.refaccion_id,'codigo':line.codigo,'descripcion':line.descripcion,
             'cantidad':line.cantidad,'precio_unitario':format(line.precio_unitario,'.2f'),
@@ -145,7 +148,7 @@ class PresupuestoViewSet(viewsets.GenericViewSet):
         lock_budgets()
         serializer = DraftCreateSerializer(data=request.data); serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
-        return Response(read_budget(create_draft(values['id_orden'], request.user, values.get('partidas', []))),status=201)
+        return Response(read_budget(create_draft(values['id_orden'], request.user, values.get('partidas', []), confirmar_alcance_adicional=values['confirmar_alcance_adicional'])),status=201)
 
     @transaction.atomic
     def update(self, request, pk=None):
@@ -153,7 +156,7 @@ class PresupuestoViewSet(viewsets.GenericViewSet):
         # PATCH también exige una lista completa y revisión; no admite partidas parciales ambiguas.
         serializer = DraftUpdateSerializer(data=request.data); serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
-        return Response(read_budget(save_draft(self.get_object(),request.user,values['revision'],values['partidas'])))
+        return Response(read_budget(save_draft(self.get_object(),request.user,values['revision'],values['partidas'], values['confirmar_alcance_adicional'])))
 
     def partial_update(self, request, pk=None):
         return self.update(request, pk)

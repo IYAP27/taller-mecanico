@@ -7,10 +7,11 @@ import ResumenOrden from './ResumenOrden'
 import RefaccionesOrden from './RefaccionesOrden'
 import ServiciosOrden from './ServiciosOrden'
 import PresupuestoOrden from './PresupuestoOrden'
+import EjecucionOrden from './EjecucionOrden'
 
 const SECCIONES = [
   ['resumen', 'Resumen'], ['recepcion', 'Recepción'], ['ubicacion', 'Ubicación'],
-  ['diagnosticos', 'Diagnóstico'], ['presupuesto', 'Presupuesto'],
+  ['diagnosticos', 'Diagnóstico'], ['presupuesto', 'Presupuesto'], ['ejecucion', 'Ejecución'],
   ['servicios', 'Servicios ejecutados'], ['refacciones', 'Refacciones asignadas'], ['pagos', 'Pagos'],
 ]
 
@@ -35,7 +36,7 @@ export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, pe
   }
   function cerrar() { if (confirmarSalida()) onCerrar() }
   const props = { orden: dato, solicitar, permisos, onCerrar: () => irA('resumen') }
-  const protegida = ['recepcion', 'ubicacion', 'diagnosticos', 'presupuesto'].includes(seccion)
+  const protegida = ['recepcion', 'ubicacion', 'diagnosticos', 'presupuesto', 'ejecucion'].includes(seccion)
   return <section className="orden-detalle" aria-label={`Detalle de orden ${orden.id_orden}`}>
     <header><h2>Orden #{orden.id_orden}</h2><button type="button" onClick={cerrar}>Cerrar detalle</button></header>
     {error && <p role="alert">{error}</p>}
@@ -54,6 +55,7 @@ export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, pe
         {seccion === 'ubicacion' && <UbicacionOrden {...props} />}
         {seccion === 'diagnosticos' && <DiagnosticosOrden {...props} />}
         {seccion === 'presupuesto' && <PresupuestoOrden {...props} onCambios={setSinGuardar} />}
+        {seccion === 'ejecucion' && <EjecucionOrden {...props} />}
         {seccion === 'servicios' && <ServiciosOrden {...props} />}
         {seccion === 'refacciones' && <RefaccionesOrden {...props} />}
         {seccion === 'pagos' && <PagosOrden {...props} />}

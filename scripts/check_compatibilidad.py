@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compatibilidad y regresión de stock en .env.pruebas; fixtures ficticias limpiadas."""
+"""Catálogo y comparación en .env.pruebas; ejecución/stock se comprueban en check_ejecucion.py."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import json
@@ -32,7 +32,7 @@ def main():
     def snapshot():
         verify_destination(connection)
         tables = ['clientes','vehiculos','ordenestrabajo','refacciones','categoriasrefacciones',
-            'aplicacionesrefaccion','validacionescompatibilidad','refaccionesorden','proveedores',
+            'ejecucionesorden','aplicacionesrefaccion','validacionescompatibilidad','refaccionesorden','proveedores',
             'compras','detallecompra','pagos','recepciones','fotosrecepcion','areastaller',
             'ubicacionesvehiculo','movimientosvehiculo','auth_user','django_session']
         result = {}
@@ -79,9 +79,6 @@ def main():
             self.part.refresh_from_db()
             return response.json()
 
-        def assign(self,**extra):
-            return self.req('post','/api/refaccionesorden/',{'id_orden':self.orders[0].pk,'id_refaccion':self.part.pk,'cantidad':1,'precio_unitario':'100.00',**extra})
-
         def test_anteriores_sin_clasificar_sin_inventar_evaluacion(self):
             self.assertEqual(self.part.clasificacion,'sin_clasificar')
             legacy=Refaccionesorden.objects.create(id_orden=self.orders[0],id_refaccion=self.part,cantidad=1,precio_unitario='80.00')
@@ -97,18 +94,15 @@ def main():
         def test_universal_nota_sin_deducir_por_nombre(self):
             data=self.catalog('universal')
             self.assertEqual(data['aplicaciones'],[])
-            response=self.assign();self.assertEqual(response.status_code,201)
-            saved=response.json()['historial_compatibilidad'][0]
-            self.assertEqual(saved['estado'],'compatible')
-            self.assertIn('especificaciones',saved['evidencia']['resultado']['motivo'])
-            self.assertFalse(saved['evidencia']['confirmacion_explicita'])
+            result=evaluar(self.part,self.car)
+            self.assertEqual(result['estado'],'compatible')
+            self.assertIn('especificaciones',result['motivo'])
 
         def test_especifica_varias_aplicaciones_y_normalizacion(self):
             data=self.catalog(apps=[application(marca='   mArCa   ficticia ',modelo=' modelo    demo '),application(marca='Otra',modelo='Otro',anio_inicial=2000,anio_final=2005)])
             self.assertEqual(len(data['aplicaciones']),2)
             self.assertEqual(data['aplicaciones'][0]['marca'],'MARCA FICTICIA')
             self.assertEqual(evaluar(self.part,self.car)['estado'],'compatible')
-            self.assertEqual(self.assign().status_code,201)
             self.car.refresh_from_db();self.assertEqual(self.car.marca,' Marca   Ficticia ')
 
         def test_limites_inclusivos_anios_y_fuera_de_rango(self):
@@ -140,43 +134,9 @@ def main():
                 self.assertEqual(evaluar(self.part,self.car)['estado'],'por_verificar');setattr(self.car,field,old)
             self.catalog(apps=[]);self.assertEqual(evaluar(self.part,self.car)['estado'],'por_verificar')
 
-        def test_rechazo_confirmado_no_admite_override(self):
-            self.catalog(apps=[application(modelo='Otro Modelo')])
-            response=self.assign(confirmar_compatibilidad=True,observacion_compatibilidad='Intento ficticio')
-            self.assertEqual(response.status_code,400)
-            self.assertFalse(Refaccionesorden.objects.filter(id_refaccion=self.part).exists())
-            self.assertFalse(ValidacionesCompatibilidad.objects.filter(id_refaccion=self.part).exists())
 
-        def test_por_verificar_exige_confirmacion_y_observacion_frescas(self):
-            for values in [{},{'confirmar_compatibilidad':True},{'observacion_compatibilidad':'Revisión ficticia'}, {'confirmar_compatibilidad':True,'observacion_compatibilidad':'   '}]:
-                self.assertEqual(self.assign(**values).status_code,400)
-            response=self.assign(confirmar_compatibilidad=True,observacion_compatibilidad='Verificado en ficha ficticia')
-            self.assertEqual(response.status_code,201)
-            item=response.json();event=item['historial_compatibilidad'][0]
-            self.assertEqual(event['estado'],'por_verificar');self.assertEqual(event['usuario'],self.actor.pk)
-            self.assertTrue(event['evidencia']['confirmacion_explicita'])
-            self.assertEqual(self.req('patch',f"/api/refaccionesorden/{item['id_refaccion_orden']}/",{'cantidad':2}).status_code,400)
-            self.assertEqual(Refaccionesorden.objects.get(pk=item['id_refaccion_orden']).cantidad,1)
 
-        def test_actualizar_cambia_pieza_y_revalida_incluso_patch(self):
-            self.catalog('universal');detail=self.assign().json()
-            incompatible=Refacciones.objects.create(id_categoria=self.category,nombre='Ficticia incompatible',codigo='OTRA-'+str(self.part.pk),precio_venta='9.00',stock_minimo=0,clasificacion='especifica')
-            AplicacionesRefaccion.objects.create(id_refaccion=incompatible,**application(modelo='Otro'))
-            self.assertEqual(self.req('patch',f"/api/refaccionesorden/{detail['id_refaccion_orden']}/",{'id_refaccion':incompatible.pk}).status_code,400)
-            self.assertEqual(Refaccionesorden.objects.get(pk=detail['id_refaccion_orden']).id_refaccion_id,self.part.pk)
 
-        def test_historial_inmutable_ante_catalogo_y_ediciones(self):
-            self.catalog();detail=self.assign().json();original=detail['historial_compatibilidad'][0]
-            self.catalog('sin_clasificar')
-            url=f"/api/refaccionesorden/{detail['id_refaccion_orden']}/"
-            self.assertEqual(self.req('get',url).json()['historial_compatibilidad'],[original])
-            updated=self.req('patch',url,{'precio_unitario':'95.00','confirmar_compatibilidad':True,'observacion_compatibilidad':'Revisado de nuevo ficticio','historial_compatibilidad':[{'estado':'compatible','usuario':0}]})
-            self.assertEqual(updated.status_code,200)
-            history=updated.json()['historial_compatibilidad'];self.assertEqual(len(history),2)
-            self.assertEqual(history[-1],original);self.assertEqual(history[0]['estado'],'por_verificar')
-            self.assertEqual(self.req('delete',url).status_code,204)
-            events=ValidacionesCompatibilidad.objects.filter(detalle_original=detail['id_refaccion_orden'])
-            self.assertEqual(events.count(),2);self.assertTrue(all(e.detalle_id is None for e in events))
 
         def test_rangos_duplicados_y_patch_incompleto_son_400_atomicos(self):
             for apps in [[application(anio_final=2010)],[application(anio_inicial=1800)],
@@ -216,26 +176,7 @@ def main():
             self.assertEqual((self.car.marca,self.car.modelo),(' Marca   Ficticia ',' MODELO  Demo '))
             self.assertEqual(self.req('patch',f'/api/vehiculos/{self.car.pk}/',{'motorizacion':''}).status_code,200)
 
-        def test_stock_insuficiente_revierte_detalle_y_evidencia(self):
-            self.catalog('universal')
-            self.assertEqual(self.assign(cantidad=11).status_code,400)
-            self.assertFalse(Refaccionesorden.objects.filter(id_refaccion=self.part).exists())
-            self.assertFalse(ValidacionesCompatibilidad.objects.filter(id_refaccion=self.part).exists())
-            detail=self.assign(cantidad=10).json();url=f"/api/refaccionesorden/{detail['id_refaccion_orden']}/"
-            self.assertEqual(self.req('patch',url,{'cantidad':11}).status_code,400)
-            self.assertEqual(Refaccionesorden.objects.get(pk=detail['id_refaccion_orden']).cantidad,10)
-            self.assertEqual(ValidacionesCompatibilidad.objects.filter(id_refaccion=self.part).count(),1)
-            self.assertEqual(self.req('patch',f'/api/detallecompra/{self.entry.pk}/',{'cantidad':9}).status_code,400)
-            self.entry.refresh_from_db();self.assertEqual(self.entry.cantidad,10)
-            self.assertEqual(self.req('delete',f'/api/detallecompra/{self.entry.pk}/').status_code,400)
-            self.assertTrue(Detallecompra.objects.filter(pk=self.entry.pk).exists())
 
-        def test_cancelar_y_reactivar_conserva_regla_stock(self):
-            self.catalog('universal');self.assign(cantidad=10)
-            self.assertEqual(self.req('patch',f'/api/ordenestrabajo/{self.orders[0].pk}/',{'estado':'Cancelada'}).status_code,200)
-            self.assertEqual(self.assign(id_orden=self.orders[1].pk,cantidad=10).status_code,201)
-            self.assertEqual(self.req('patch',f'/api/ordenestrabajo/{self.orders[0].pk}/',{'estado':'Pendiente'}).status_code,400)
-            self.orders[0].refresh_from_db();self.assertEqual(self.orders[0].estado,'Cancelada')
 
         def test_permisos_existentes_autenticacion_y_csrf_en_api(self):
             self.client.force_authenticate(user=None)
@@ -253,65 +194,12 @@ def main():
                 self.assertEqual(self.req('patch',f'/api/refacciones/{self.part.pk}/',{'clasificacion':'universal'}).status_code,403)
             self.part.refresh_from_db();self.assertEqual(self.part.clasificacion,'sin_clasificar')
 
-    @contextmanager
-    def committed():
-        with transaction.atomic():
-            lock_compatibilidad();items=fixtures(stock=1)
-            actor,customer,car,orders,category,part,provider,purchase,entry=items
-            part.clasificacion='universal';part.save(update_fields=['clasificacion'])
-        try:
-            yield items
-        finally:
-            with transaction.atomic():
-                verify_destination(connection)
-                with connection.cursor() as c:c.execute('SELECT pg_advisory_xact_lock(74201,1)')
-                lock_compatibilidad()
-                ValidacionesCompatibilidad.objects.filter(id_orden__in=orders).delete()
-                Refaccionesorden.objects.filter(id_orden__in=orders).delete()
-                entry.delete();purchase.delete();provider.delete();part.delete();category.delete()
-                for order in orders:order.delete()
-                car.delete();customer.delete();actor.delete()
-
-    class RaceTests(unittest.TestCase):
-        def race(self,actor,operations):
-            barrier=Barrier(2)
-            def worker(operation):
-                try:
-                    verify_destination(connections['default'])
-                    with connections['default'].cursor() as c:
-                        c.execute("SET lock_timeout='5s'");c.execute("SET statement_timeout='10s'")
-                    client=APIClient(HTTP_HOST='localhost');client.force_authenticate(user=User.objects.get(pk=actor.pk))
-                    barrier.wait(timeout=8)
-                    method,url,data=operation
-                    return getattr(client,method)(url,data,format='json').status_code
-                finally:connections['default'].close()
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                futures=[pool.submit(worker,op) for op in operations]
-                return [f.result(timeout=20) for f in futures]
-
-        def test_ultimo_stock_una_sola_asignacion_y_evidencia(self):
-            with committed() as items:
-                actor,_,_,orders,_,part,*_=items
-                result=self.race(actor,[('post','/api/refaccionesorden/',{'id_orden':order.pk,'id_refaccion':part.pk,'cantidad':1,'precio_unitario':'100.00'}) for order in orders])
-                self.assertEqual(sorted(result),[201,400])
-                self.assertEqual(Refaccionesorden.objects.filter(id_refaccion=part).count(),1)
-                self.assertEqual(ValidacionesCompatibilidad.objects.filter(id_refaccion=part).count(),1)
-
-        def test_reclasificacion_concurrente_no_usa_catalogo_obsoleto(self):
-            with committed() as items:
-                actor,_,_,orders,_,part,*_=items
-                result=self.race(actor,[('patch',f'/api/refacciones/{part.pk}/',{'clasificacion':'especifica','aplicaciones':[application(modelo='Otro')]}),('post','/api/refaccionesorden/',{'id_orden':orders[0].pk,'id_refaccion':part.pk,'cantidad':1,'precio_unitario':'100.00'})])
-                self.assertIn(result,[[200,201],[200,400]])
-                for event in ValidacionesCompatibilidad.objects.filter(id_refaccion=part):
-                    self.assertEqual(event.evidencia['refaccion']['clasificacion'],'universal')
-                    self.assertEqual(event.estado,'compatible')
-
     before=snapshot()
     try:
-        suite=unittest.TestSuite([unittest.defaultTestLoader.loadTestsFromTestCase(CompatibilityTests),unittest.defaultTestLoader.loadTestsFromTestCase(RaceTests)])
+        suite=unittest.TestSuite([unittest.defaultTestLoader.loadTestsFromTestCase(CompatibilityTests)])
         result=unittest.TextTestRunner(verbosity=2).run(suite)
         preserved=snapshot()==before
-        print(json.dumps({'test_database_verified':True,'tests_run':result.testsRun,'passed':result.wasSuccessful(),'existing_records_preserved':preserved,'concurrency_separate_connections':True,'fictitious_records_removed':preserved}))
+        print(json.dumps({'test_database_verified':True,'tests_run':result.testsRun,'passed':result.wasSuccessful(),'existing_records_preserved':preserved,'execution_concurrency_checked_in':'scripts/check_ejecucion.py','fictitious_records_removed':preserved}))
         return 0 if preserved and result.wasSuccessful() else 1
     finally:connections.close_all()
 

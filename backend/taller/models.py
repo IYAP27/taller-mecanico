@@ -99,10 +99,12 @@ class Detalleorden(models.Model):
     cantidad = models.IntegerField()
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
 
+    ejecucion = models.OneToOneField("EjecucionesOrden", models.PROTECT, db_column="id_ejecucion", null=True, related_name="cargo_servicio")
+
     class Meta:
         managed = False
         db_table = 'detalleorden'
-        unique_together = (('id_orden', 'id_servicio'),)
+        constraints = [models.UniqueConstraint(fields=["id_orden", "id_servicio"], condition=models.Q(ejecucion__isnull=True), name="uq_detalleorden_historico")]
 
 
 class Diagnosticos(models.Model):
@@ -190,10 +192,12 @@ class Refaccionesorden(models.Model):
     cantidad = models.IntegerField()
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
 
+    ejecucion = models.OneToOneField("EjecucionesOrden", models.PROTECT, db_column="id_ejecucion", null=True, related_name="cargo_refaccion")
+
     class Meta:
         managed = False
         db_table = 'refaccionesorden'
-        unique_together = (('id_orden', 'id_refaccion'),)
+        constraints = [models.UniqueConstraint(fields=["id_orden", "id_refaccion"], condition=models.Q(ejecucion__isnull=True), name="uq_refaccionesorden_historico")]
 
 
 class Servicios(models.Model):
@@ -404,3 +408,25 @@ class MovimientosVehiculo(models.Model):
         db_table = "movimientosvehiculo"
         default_permissions = ()
         ordering = ["-fecha", "-id_movimiento"]
+
+
+class EjecucionesOrden(models.Model):
+    id_ejecucion = models.AutoField(primary_key=True)
+    clave_operacion = models.UUIDField(unique=True)
+    solicitud = models.JSONField()
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column="id_orden", related_name="ejecuciones")
+    partida = models.ForeignKey(PartidasPresupuesto, models.PROTECT, db_column="id_partida", related_name="ejecuciones")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column="usuario")
+    fecha = models.DateTimeField(default=timezone.now)
+    cantidad = models.IntegerField()
+    tipo = models.CharField(max_length=10)
+    codigo = models.CharField(max_length=30, blank=True, default="")
+    descripcion = models.CharField(max_length=1000)
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+    subtotal = models.DecimalField(max_digits=24, decimal_places=2)
+    compatibilidad = models.JSONField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "ejecucionesorden"
+        ordering = ["id_ejecucion"]

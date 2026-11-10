@@ -6,6 +6,17 @@ Cambio `004`, aplicado exclusivamente a la copia elegida por
 `managed=False`, la configuración original y los datos anteriores. No se
 instalaron dependencias ni se ejecutaron migraciones.
 
+## Cambio de flujo desde SQL 006
+
+La comparación y el catálogo se conservan. Las piezas se utilizan ahora desde
+[Ejecución autorizada](EJECUCION_AUTORIZADA.md), revalidando compatibilidad y stock.
+El CRUD de refacciones de orden queda de consulta; no se pueden crear/editar
+cargos manuales para eludir la autorización. Las **13** pruebas actuales de
+`check_compatibilidad.py` cubren catálogo/comparación; los casos de utilización,
+stock, historia y concurrencia están en `check_ejecucion.py`. El script HTTP de
+compatibilidad reutiliza `check_ejecucion_http.py`. Las **21** pruebas descritas
+abajo son la evidencia histórica de la etapa anterior.
+
 ## Probar en pantalla
 
 Conservar el backend actual con `config.settings_test` y recargar Vite. Si no

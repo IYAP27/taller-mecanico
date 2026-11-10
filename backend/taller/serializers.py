@@ -3,8 +3,8 @@ from rest_framework.validators import UniqueTogetherValidator
 from .models import Clientes, Servicios, Mecanicos, Vehiculos, Proveedores, Categoriasrefacciones, Refacciones, Ordenestrabajo, Detalleorden, Refaccionesorden, Pagos, Compras, Detallecompra, Citas, Diagnosticos
 from decimal import Decimal
 from django.db import transaction
-from .models import AplicacionesRefaccion, ValidacionesCompatibilidad
-from .compatibilidad import normalizar, validar_asignacion
+from .models import AplicacionesRefaccion
+from .compatibilidad import normalizar
 
 class ClienteSerializer(serializers.ModelSerializer):
     correo = serializers.EmailField(
@@ -256,162 +256,61 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id_orden"]
 
-class DetalleOrdenSerializer(serializers.ModelSerializer):
-    id_orden = serializers.PrimaryKeyRelatedField(
-        queryset=Ordenestrabajo.objects.all(),
-    )
-
-    id_servicio = serializers.PrimaryKeyRelatedField(
-        queryset=Servicios.objects.all(),
-    )
-
-    servicio_descripcion = serializers.CharField(
-        source="id_servicio.descripcion",
-        read_only=True,
-    )
-
-    cantidad = serializers.IntegerField(
-        min_value=1,
-        max_value=2147483647,
-    )
-
-    precio_unitario = serializers.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        min_value=0,
-    )
-
+class CargoOrigenSerializer(serializers.ModelSerializer):
+    origen = serializers.SerializerMethodField()
+    ejecucion_id = serializers.IntegerField(source="ejecucion.pk", read_only=True, allow_null=True)
+    partida_id = serializers.IntegerField(source="ejecucion.partida_id", read_only=True, allow_null=True)
+    presupuesto_version = serializers.IntegerField(source="ejecucion.partida.presupuesto.version", read_only=True, allow_null=True)
+    descripcion = serializers.SerializerMethodField()
     subtotal = serializers.SerializerMethodField()
+
+    def get_origen(self, obj):
+        return "ejecucion_autorizada" if obj.ejecucion_id else "historico_sin_evidencia_de_autorizacion"
+
+    def get_descripcion(self, obj):
+        if obj.ejecucion_id:
+            return obj.ejecucion.descripcion
+        return obj.id_servicio.descripcion if isinstance(obj, Detalleorden) else obj.id_refaccion.nombre
 
     def get_subtotal(self, obj):
         return format(obj.cantidad * obj.precio_unitario, ".2f")
+
+
+class DetalleOrdenSerializer(CargoOrigenSerializer):
+    servicio_descripcion = serializers.SerializerMethodField()
+
+    def get_servicio_descripcion(self, obj):
+        return self.get_descripcion(obj)
 
     class Meta:
         model = Detalleorden
-        fields = [
-            "id_detalle",
-            "id_orden",
-            "id_servicio",
-            "servicio_descripcion",
-            "cantidad",
-            "precio_unitario",
-            "subtotal",
-        ]
-        read_only_fields = ["id_detalle"]
+        fields = ["id_detalle", "id_orden", "id_servicio", "servicio_descripcion", "descripcion",
+                  "cantidad", "precio_unitario", "subtotal", "origen", "ejecucion_id", "partida_id", "presupuesto_version"]
+        read_only_fields = fields
 
-        validators = [
-            UniqueTogetherValidator(
-                queryset=Detalleorden.objects.all(),
-                fields=["id_orden", "id_servicio"],
-                message=(
-                    "Este servicio ya está registrado en esta orden. "
-                    "Edita su cantidad o precio."
-                ),
-            ),
-        ]
 
-class RefaccionOrdenSerializer(serializers.ModelSerializer):
-    id_orden = serializers.PrimaryKeyRelatedField(
-        queryset=Ordenestrabajo.objects.all(),
-    )
-
-    id_refaccion = serializers.PrimaryKeyRelatedField(
-        queryset=Refacciones.objects.all(),
-    )
-
-    refaccion_nombre = serializers.CharField(
-        source="id_refaccion.nombre",
-        read_only=True,
-    )
-
-    refaccion_codigo = serializers.CharField(
-        source="id_refaccion.codigo",
-        read_only=True,
-    )
-
-    cantidad = serializers.IntegerField(
-        min_value=1,
-        max_value=2147483647,
-    )
-
-    precio_unitario = serializers.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        min_value=0,
-    )
-
-    subtotal = serializers.SerializerMethodField()
-
-    def get_subtotal(self, obj):
-        return format(obj.cantidad * obj.precio_unitario, ".2f")
-
-    confirmar_compatibilidad = serializers.BooleanField(write_only=True, required=False, default=False)
-    observacion_compatibilidad = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=1000, default="")
+class RefaccionOrdenSerializer(CargoOrigenSerializer):
+    refaccion_nombre = serializers.SerializerMethodField()
+    refaccion_codigo = serializers.SerializerMethodField()
     historial_compatibilidad = serializers.SerializerMethodField()
+
+    def get_refaccion_nombre(self, obj):
+        return self.get_descripcion(obj)
+
+    def get_refaccion_codigo(self, obj):
+        return obj.ejecucion.codigo if obj.ejecucion_id else obj.id_refaccion.codigo
 
     def get_historial_compatibilidad(self, obj):
         return [{"id_validacion": item.pk, "estado": item.estado, "fecha": item.fecha,
                  "usuario": item.usuario_id, "observacion": item.observacion,
                  "evidencia": item.evidencia} for item in obj.validaciones_compatibilidad.all()]
 
-    def validate(self, attrs):
-        order = attrs.get("id_orden", getattr(self.instance, "id_orden", None))
-        part = attrs.get("id_refaccion", getattr(self.instance, "id_refaccion", None))
-        # Las relaciones se leen dentro del bloqueo de compatibilidad de la vista.
-        self._compatibility_evidence = validar_asignacion(
-            part, order.id_vehiculo, attrs.get("confirmar_compatibilidad", False),
-            attrs.get("observacion_compatibilidad", ""))
-        return attrs
-
-    def _save_evaluation(self, data, instance=None):
-        data.pop("confirmar_compatibilidad", None)
-        observation = data.pop("observacion_compatibilidad", "")
-        detail = super().update(instance, data) if instance else super().create(data)
-        ValidacionesCompatibilidad.objects.create(
-            detalle=detail, detalle_original=detail.pk, id_orden=detail.id_orden,
-            id_refaccion=detail.id_refaccion, usuario=self.context["request"].user,
-            estado=self._compatibility_evidence["resultado"]["estado"],
-            observacion=observation, evidencia=self._compatibility_evidence)
-        if hasattr(detail, "_prefetched_objects_cache"):
-            detail._prefetched_objects_cache.pop("validaciones_compatibilidad", None)
-        return detail
-
-    @transaction.atomic
-    def create(self, validated_data):
-        return self._save_evaluation(validated_data)
-
-    @transaction.atomic
-    def update(self, instance, validated_data):
-        return self._save_evaluation(validated_data, instance)
-
     class Meta:
         model = Refaccionesorden
-        fields = [
-            "id_refaccion_orden",
-            "id_orden",
-            "id_refaccion",
-            "refaccion_nombre",
-            "refaccion_codigo",
-            "cantidad",
-            "precio_unitario",
-            "subtotal",
-            "confirmar_compatibilidad",
-            "observacion_compatibilidad",
-            "historial_compatibilidad",
-        ]
-        read_only_fields = ["id_refaccion_orden"]
+        fields = ["id_refaccion_orden", "id_orden", "id_refaccion", "refaccion_nombre", "refaccion_codigo", "descripcion",
+                  "cantidad", "precio_unitario", "subtotal", "origen", "ejecucion_id", "partida_id", "presupuesto_version", "historial_compatibilidad"]
+        read_only_fields = fields
 
-        validators = [
-            UniqueTogetherValidator(
-                queryset=Refaccionesorden.objects.all(),
-                fields=["id_orden", "id_refaccion"],
-                message=(
-                    "Esta refacción ya está registrada en esta orden. "
-                    "Edita su cantidad o precio."
-                ),
-            ),
-        ]
-    
 class PagoSerializer(serializers.ModelSerializer):
     id_orden = serializers.PrimaryKeyRelatedField(
         queryset=Ordenestrabajo.objects.all(),

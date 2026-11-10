@@ -157,3 +157,5 @@ td:last-child button:last-child:not(:first-child):hover:not(:disabled) { backgro
 .presupuesto-partida { grid-column: 1 / -1; width: 100%; }
 .presupuesto-aviso { padding: 14px; background: var(--primario-suave); border-radius: 8px; }
 .presupuesto-cifras dd { font-size: clamp(17px, 3vw, 22px); }
+
+.ejecucion-version { margin-block: 20px; padding: 14px; border: 1px solid var(--borde); border-radius: 8px; min-width: 0; }

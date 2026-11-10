@@ -3,7 +3,7 @@
 Aplicación con React/Vite, Django/DRF y PostgreSQL. Incluye respaldo, configuración
 de pruebas, clientes ampliados, recepción con fotos privadas y áreas/ubicación
 física de vehículos, clasificación/compatibilidad de refacciones y diagnóstico,
-presupuesto versionado y decisión manual del cliente desde la orden. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
+presupuesto versionado, decisión manual y ejecución desde lo autorizado en la orden. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
 la base original conserva su esquema y sus datos anteriores.
 
 ## Estructura
@@ -102,13 +102,13 @@ no crea bases ni tablas al importar la configuración.
 ## Compatibilidad con la base original
 
 Esta revisión requiere `001` (clientes), `002` (recepción), `003` (áreas/ubicación),
-`004` (clasificación/compatibilidad) y `005` (diagnóstico/presupuesto/autorización). Usar siempre
+`004` (clasificación/compatibilidad), `005` (diagnóstico/presupuesto/autorización) y `006` (ejecución autorizada). Usar siempre
 `--settings=config.settings_test` al iniciarla: la base original aún tiene el
 esquema previo. El arranque con `config.settings` corresponde a la revisión
 anterior del código. No se debe aplicar el SQL nuevo a la base original.
 
 Los procesos de desarrollo se iniciaron para verificar la etapa de presupuestos
-con `config.settings_test` y Vite. No hay despliegue de producción
+y ejecución con `config.settings_test` y Vite. No hay despliegue de producción
 configurado: `DEBUG`, hosts, HTTPS y gestión de secretos requieren revisión antes
 de publicar el sistema.
 
@@ -227,3 +227,23 @@ anterior sin borrar su contenido/decisión/historia.
 
 Consultar [Diagnóstico, presupuesto y autorización](docs/DIAGNOSTICO_PRESUPUESTO_AUTORIZACION.md)
 para SQL `005`, permisos, concurrencia, límites y pasos de prueba en pantalla.
+
+
+## Ejecución desde lo autorizado
+
+En **Órdenes → Abrir detalle → Ejecución**, seleccionar una partida autorizada
+vigente. Se conserva precio/descripción y se propone su cantidad pendiente, que
+puede reducirse para ejecución parcial. Servicios realizados generan cargo;
+piezas utilizadas generan cargo y consumo de stock. El servidor revalida estado,
+cantidad, compatibilidad y existencias; una clave de operación impide duplicar
+cargos al reintentar.
+
+Servicios y refacciones de la orden quedan de consulta; las nuevas ejecuciones
+no se editan/borran por CRUD. Los históricos siguen separados sin atribuirles
+presupuestos inexistentes. No se puede cancelar una orden con ejecuciones hasta
+implementar anulaciones/devoluciones. Pagos y ubicación permanecen independientes.
+
+Con ejecuciones previas, una versión nueva empieza vacía y requiere confirmar
+el alcance adicional antes de emitir. No se copian pendientes ni cantidades ya
+realizadas. Consultar [Ejecución autorizada](docs/EJECUCION_AUTORIZADA.md) para
+SQL `006`, permisos, reintentos, límites de recuperación y pruebas.
