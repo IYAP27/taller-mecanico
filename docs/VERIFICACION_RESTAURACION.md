@@ -14,6 +14,7 @@ La copia también incluye `005` de [diagnóstico/presupuesto/autorización](DIAG
 y `006` de [ejecución autorizada](EJECUCION_AUTORIZADA.md).
 La copia incorpora `007` de [correcciones/devoluciones](CORRECCIONES_Y_DEVOLUCIONES.md).
 La copia incluye además `008` de [cobros y reembolsos](COBROS_Y_REEMBOLSOS.md).
+La copia incorpora `009` de [cierre/cancelación/entrega](CIERRE_CANCELACION_ENTREGA.md).
 Los conteos de abajo siguen describiendo la restauración inicial.
 
 Fecha de comprobación (UTC): `2026-11-07T21:40:51.313045+00:00`.

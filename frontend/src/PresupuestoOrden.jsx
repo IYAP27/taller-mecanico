@@ -16,6 +16,7 @@ function formulario(budget) {
 }
 
 export default function PresupuestoOrden({ orden, solicitar, permisos, onCambios }) {
+  const puedeEditar = permisos.crear && !['Terminada', 'Cancelada'].includes(orden.estado)
   const [versiones, setVersiones] = useState([])
   const [actual, setActual] = useState(null)
   const [partidas, setPartidas] = useState([])
@@ -114,11 +115,12 @@ export default function PresupuestoOrden({ orden, solicitar, permisos, onCambios
 
   return <section aria-label={`Presupuesto de orden ${orden.id_orden}`}>
     <h3>Presupuesto y decisión del cliente</h3>
+    {['Terminada', 'Cancelada'].includes(orden.estado) && <p>Orden cerrada: presupuesto y decisiones de consulta. Los pendientes no se reabren.</p>}
     <p className="presupuesto-aviso"><strong>Cotizar y autorizar no registra ejecución ni consume o reserva inventario.</strong>
       {' '}Los servicios y piezas se registran desde Ejecución; los pagos se administran en su sección.</p>
     <div className="presupuesto-acciones">
       <button type="button" onClick={actualizar} disabled={bloqueado}>Actualizar presupuestos</button>
-      {permisos.crear && !borrador && <button type="button" disabled={bloqueado}
+      {puedeEditar && !borrador && <button type="button" disabled={bloqueado}
         onClick={() => ejecutar('/api/presupuestos/', { id_orden: orden.id_orden }, 'POST', 'Borrador creado.')}>Nuevo borrador vacío</button>}
     </div>
     {error && <p role="alert">{error}</p>}{mensaje && <p role="status">{mensaje}</p>}
@@ -140,7 +142,7 @@ export default function PresupuestoOrden({ orden, solicitar, permisos, onCambios
         {actual.emitido_por ? ` · Usuario #${actual.emitido_por}` : ''}.</p>
       {actual.estado !== 'Borrador' && <p>Contexto al emitir: {actual.contexto.placas} · {actual.contexto.marca} {actual.contexto.modelo}
         {' '}{actual.contexto.anio} · Cliente: {actual.contexto.cliente_nombre}.</p>}
-      {actual.estado === 'Borrador' && permisos.crear ? <form onSubmit={guardar} className="presupuesto-formulario">
+      {actual.estado === 'Borrador' && puedeEditar ? <form onSubmit={guardar} className="presupuesto-formulario">
         <fieldset disabled={bloqueado}>
           <legend>Partidas del borrador</legend>
           {partidas.map((line, index) => {
@@ -210,13 +212,13 @@ export default function PresupuestoOrden({ orden, solicitar, permisos, onCambios
         </tr>)}</tbody>
       </table>}
       <div className="presupuesto-acciones">
-        {actual.estado === 'Borrador' && permisos.crear && <button type="button" disabled={bloqueado || cambios || actual.partidas.length === 0}
+        {actual.estado === 'Borrador' && puedeEditar && <button type="button" disabled={bloqueado || cambios || actual.partidas.length === 0}
           onClick={() => { if (window.confirm(`¿Emitir la versión ${actual.version}? Su contenido quedará fijo y sustituirá la versión vigente.`))
             ejecutar(`/api/presupuestos/${actual.id_presupuesto}/emitir/`, { revision: actual.revision }, 'POST', 'Versión emitida, pendiente de autorización. No se registró ejecución.') }}>Emitir versión para el cliente</button>}
-        {actual.estado !== 'Borrador' && permisos.crear && <button type="button" disabled={bloqueado || Boolean(borrador)}
+        {actual.estado !== 'Borrador' && puedeEditar && <button type="button" disabled={bloqueado || Boolean(borrador)}
           onClick={() => ejecutar(`/api/presupuestos/${actual.id_presupuesto}/nueva-version/`, {}, 'POST', 'Nueva versión en borrador. La anterior sigue vigente hasta emitir esta. Si hay ejecuciones, el borrador comienza vacío para definir solo trabajo adicional.')}>{actual.hay_ejecuciones ? 'Nueva versión de trabajo adicional (vacía)' : 'Crear nueva versión desde esta'}</button>}
       </div>
-      {actual.estado === 'Pendiente de autorización' && permisos.crear && <form onSubmit={(e) => {
+      {actual.estado === 'Pendiente de autorización' && puedeEditar && <form onSubmit={(e) => {
         e.preventDefault()
         if (window.confirm(`¿Registrar la decisión como ${decision.decision}? Es un registro manual de la comunicación recibida.`))
           ejecutar(`/api/presupuestos/${actual.id_presupuesto}/decision/`, { ...decision, revision: actual.revision }, 'POST', 'Decisión registrada. La autorización no registra ejecución ni consume inventario.')

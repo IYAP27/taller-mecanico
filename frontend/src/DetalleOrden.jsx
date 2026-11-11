@@ -15,7 +15,7 @@ const SECCIONES = [
   ['servicios', 'Servicios ejecutados'], ['refacciones', 'Refacciones asignadas'], ['pagos', 'Cobros'],
 ]
 
-export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, permisos, onCerrar }) {
+export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, permisos, onCerrar, onActualizar }) {
   const [dato, setDato] = useState(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -50,7 +50,7 @@ export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, pe
           onClick={() => irA(key)}>{label}</button>)}
       </nav>
       {protegida && !permisos.consultar ? <p>Tu cuenta necesita permiso de consulta de recepción para esta sección.</p> : <>
-        {seccion === 'resumen' && <ResumenOrden {...props} onCerrar={cerrar} />}
+        {seccion === 'resumen' && <ResumenOrden {...props} onCerrar={cerrar} onIrA={irA} onCambioOrden={() => { setRevision((n) => n + 1); onActualizar?.() }} />}
         {seccion === 'recepcion' && <RecepcionOrden {...props} mostrarUbicacion={false} />}
         {seccion === 'ubicacion' && <UbicacionOrden {...props} />}
         {seccion === 'diagnosticos' && <DiagnosticosOrden {...props} />}

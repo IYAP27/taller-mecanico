@@ -109,6 +109,7 @@ export default function EjecucionOrden({ orden, solicitar, permisos }) {
   const compatible = seleccion?.compatibilidad_actual
   return <section aria-label={`Ejecución de la orden ${orden.id_orden}`}>
     <h3>Ejecución desde lo autorizado</h3>
+    {datos && ['Terminada', 'Cancelada'].includes(datos.estado_orden) && <p>Orden cerrada: las cantidades sin ejecutar quedan de consulta. Revisa los motivos del cierre en Resumen; no se reabren ni se registran nuevas ejecuciones o ajustes.</p>}
     <p>Registrar un servicio realizado genera su cargo. Registrar una pieza utilizada genera su cargo y consume existencias.
       La cotización y la autorización por sí solas siguen sin reservar ni consumir stock.</p>
     <button type="button" disabled={bloqueado} onClick={actualizar}>Actualizar ejecución y saldo</button>

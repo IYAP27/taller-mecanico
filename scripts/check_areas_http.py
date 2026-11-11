@@ -14,6 +14,7 @@ from urllib.request import Request, build_opener, HTTPCookieProcessor
 import uuid
 
 from test_db_guard import test_configuration, verify_destination
+from ciclo_test_helpers import finish_http
 
 
 def main():
@@ -39,6 +40,7 @@ def main():
     from django.utils import timezone
     from psycopg import sql
     from taller.models import Clientes,Vehiculos,Ordenestrabajo,Recepciones,AreasTaller,UbicacionesVehiculo,MovimientosVehiculo
+    from taller.models import OperacionesOrden
     from taller.ubicacion_service import lock_yard
     logging.disable(logging.CRITICAL)
     def guard():
@@ -107,7 +109,7 @@ def main():
         statuses["POST traslado e historial"]=code
         code,_=request("PATCH",f"/api/areas/{areas[1]}/",{"activo":False});assert code==409
         statuses["PATCH desactivar ocupada"]=code
-        code,_=request("PATCH",f"/api/ordenestrabajo/{order1}/",{"estado":"Terminada"});assert code==200
+        code,_=finish_http(request,order1);assert code==201
         code,data=request("GET",f"/api/areas/{areas[1]}/");assert code==200 and data["ocupacion"]==1
         code,data=request("POST",f"/api/ordenestrabajo/{order1}/mover/",{"accion":"salida","observacion":"Salida ficticia HTTP"});assert code==201
         assert data["situacion"]=="fuera" and data["orden"]["estado"]=="Terminada" and len(data["historial"])==3
@@ -122,6 +124,7 @@ def main():
         verify_destination(connection)
         with transaction.atomic():
             lock_yard()
+            OperacionesOrden.objects.filter(id_orden_id__in=orders).delete()
             UbicacionesVehiculo.objects.filter(id_orden_id__in=orders).delete()
             MovimientosVehiculo.objects.filter(id_orden_id__in=orders).delete()
             Recepciones.objects.filter(id_orden_id__in=orders,usuario_recibe=user).delete()

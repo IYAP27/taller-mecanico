@@ -11,6 +11,7 @@ import unittest
 import uuid
 from unittest.mock import patch
 from test_db_guard import test_configuration, verify_destination
+from ciclo_test_helpers import finish,finish_payload,cancel
 
 
 def main():
@@ -181,7 +182,7 @@ def main():
 
         def test_reintento_tras_terminar_devuelve_mismo_ajuste_sin_doble_efecto(self):
             payload=self.payload();first=self.req('post','/api/ajustes-ejecucion/',payload);self.assertEqual(first.status_code,201)
-            self.assertEqual(self.req('patch',f'/api/ordenestrabajo/{self.orders[0].pk}/',{'estado':'Terminada'}).status_code,200)
+            self.assertEqual(finish(self.client,self.orders[0].pk).status_code,201)
             repeat=self.req('post','/api/ajustes-ejecucion/',payload);self.assertEqual(repeat.status_code,200)
             self.assertEqual(repeat.json()['ajuste'],first.json()['ajuste']);self.assertTrue(repeat.json()['repetida'])
             self.assertEqual(self.adjust().status_code,409)
@@ -211,7 +212,7 @@ def main():
 
         def test_orden_ajena_cancelada_y_historico_sin_vinculo(self):
             self.assertEqual(self.adjust(id_orden=self.orders[1].pk).status_code,400)
-            self.assertEqual(self.req('patch',f'/api/ordenestrabajo/{self.orders[1].pk}/',{'estado':'Cancelada'}).status_code,200)
+            self.assertEqual(cancel(self.client,self.orders[1].pk).status_code,201)
             self.assertEqual(self.adjust(id_orden=self.orders[1].pk).status_code,409)
             self.assertEqual(self.adjust(id_ejecucion=2147483647).status_code,404)
             self.assertEqual(self.adjust(id_cargo_historico=1).status_code,400)
@@ -299,6 +300,8 @@ def main():
         finally:
             with transaction.atomic():
                 lock_execution()
+                from taller.models import OperacionesOrden
+                OperacionesOrden.objects.filter(id_orden__in=orders).delete()
                 operations=AjustesEjecucion.objects.filter(id_orden__in=orders)
                 MovimientosInventarioAjuste.objects.filter(ajuste__in=operations).delete();AjustesCargo.objects.filter(ajuste__in=operations).delete();operations.delete()
                 Refaccionesorden.objects.filter(id_orden__in=orders).delete();Detalleorden.objects.filter(id_orden__in=orders).delete();EjecucionesOrden.objects.filter(id_orden__in=orders).delete()
@@ -308,6 +311,9 @@ def main():
                 entry.delete();purchase.delete();provider.delete();part.delete();category.delete();service.delete()
                 for order in orders:order.delete()
                 car.delete();customer.delete();actor.delete()
+
+    def client_for_race(actor):
+        client=APIClient(HTTP_HOST='localhost');client.force_authenticate(user=actor);return client
 
     class RaceTests(unittest.TestCase):
         def race(self,actor,operations):
@@ -355,8 +361,8 @@ def main():
         def test_cierre_orden_frente_a_ajuste_respeta_estado_al_guardar(self):
             with committed() as (items,e,_):
                 a=self.operation(items,e)
-                b=('patch',f'/api/ordenestrabajo/{items[3][0].pk}/',{'estado':'Terminada'})
-                self.assertIn(self.race(items[0],[a,b]),[[201,200],[409,200]])
+                b=('post','/api/ciclo-ordenes/',finish_payload(client_for_race(items[0]),items[3][0].pk))
+                self.assertIn(self.race(items[0],[a,b]),[[201,201],[409,201]])
 
         def test_reintegro_frente_a_nuevo_consumo_se_serializa(self):
             with committed(second_order=True,starved=True) as (items,e,budget):

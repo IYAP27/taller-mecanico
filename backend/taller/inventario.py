@@ -10,19 +10,24 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from rest_framework.exceptions import ValidationError
 
-from .models import Detallecompra, Refacciones, Refaccionesorden
+from .models import Detallecompra, Refacciones, Refaccionesorden, Ordenestrabajo
 
 
 def anotar_existencias(queryset):
     """Única fórmula para lecturas y protección: compras - consumo bruto + reintegros aptos."""
     from .models import MovimientosInventarioAjuste
 
+    # Conservar solo la exclusión histórica anterior a SQL 009. Una cancelación
+    # auditada nueva conserva consumo y reintegros, incluso de piezas dañadas.
+    legacy_cancelled = Ordenestrabajo.objects.filter(estado="Cancelada").exclude(
+        operaciones_ciclo__tipo="cancelar").values("pk")
+
     def total(model, field, **filters):
         query = model.objects.filter(id_refaccion_id=OuterRef("pk"), **filters)
         if model is Refaccionesorden:
-            query = query.exclude(id_orden__estado="Cancelada")
+            query = query.exclude(id_orden_id__in=legacy_cancelled)
         if model is MovimientosInventarioAjuste:
-            query = query.exclude(ajuste__id_orden__estado="Cancelada")
+            query = query.exclude(ajuste__id_orden_id__in=legacy_cancelled)
         query = query.order_by().values("id_refaccion").annotate(n=Sum(field)).values("n")
         return Coalesce(Subquery(query, output_field=BigIntegerField()), Value(0), output_field=BigIntegerField())
 

@@ -128,7 +128,8 @@ El esquema actual incluye `001`, `002`, `003`, `004`
 ([diagnóstico/presupuesto/autorización](DIAGNOSTICO_PRESUPUESTO_AUTORIZACION.md)), `006`
 ([ejecución autorizada](EJECUCION_AUTORIZADA.md)), `007`
 ([correcciones/devoluciones](CORRECCIONES_Y_DEVOLUCIONES.md)) y `008`
-([cobros/reembolsos](COBROS_Y_REEMBOLSOS.md)). No ejecutar otra vez esos
+([cobros/reembolsos](COBROS_Y_REEMBOLSOS.md)) y `009`
+([cierre/cancelación/entrega](CIERRE_CANCELACION_ENTREGA.md)). No ejecutar otra vez esos
 incrementales sobre la referencia actual ya cargada. Para recuperar una base con
 datos, restaurar un respaldo en una base nueva y aplicar únicamente los cambios
 que falten, siguiendo las guardas de `.env.pruebas`; luego verificar estructura,
@@ -141,3 +142,8 @@ El respaldo inicial no contiene las mejoras ni los cobros/ajustes posteriores.
 No se creó otro respaldo en esta etapa. Un respaldo recuperable del estado actual
 requiere dump custom nuevo y restauración de verificación en una base distinta,
 además de las fotografías privadas; nunca sobrescribir la base original o la copia activa.
+
+
+La referencia incluye `009` de [Cierre, cancelación y entrega](CIERRE_CANCELACION_ENTREGA.md).
+Sus eventos auditados no existen en el respaldo inicial. Debe incluirse el estado
+actual completo al preparar una nueva instantánea recuperable.

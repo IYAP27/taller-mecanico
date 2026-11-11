@@ -28,7 +28,10 @@ def lock_budgets():
 
 
 def get_order(order_id):
-    return get_object_or_404(Ordenestrabajo.objects.select_for_update().select_related('id_vehiculo__id_cliente'), pk=order_id)
+    order = get_object_or_404(Ordenestrabajo.objects.select_for_update().select_related('id_vehiculo__id_cliente'), pk=order_id)
+    if order.estado not in ['Pendiente','En proceso']:
+        raise BudgetConflict('La orden cerrada no admite nuevos presupuestos, cambios ni decisiones. Consulta su historial.')
+    return order
 
 
 def contexto_orden(order):
@@ -177,6 +180,7 @@ def issue(budget, actor, revision):
 
 
 def decide(budget, actor, values):
+    get_order(budget.id_orden_id)
     check_revision(budget, values['revision'])
     if budget.estado != PENDIENTE or DecisionesPresupuesto.objects.filter(presupuesto=budget).exists():
         raise BudgetConflict('Esta versión no está pendiente o ya tiene una decisión registrada.')

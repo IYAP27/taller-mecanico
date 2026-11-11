@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
+import CicloOrden from './CicloOrden'
 
 const moneda = new Intl.NumberFormat('es-MX', {
   style: 'currency',
   currency: 'MXN',
 })
 
-export default function ResumenOrden({ orden, solicitar, onCerrar }) {
+export default function ResumenOrden({ orden, solicitar, permisos, onCerrar, onIrA, onCambioOrden }) {
   const [resumen, setResumen] = useState(null)
+  const [ciclo, setCiclo] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -14,9 +16,9 @@ export default function ResumenOrden({ orden, solicitar, onCerrar }) {
   useEffect(() => {
     let activo = true
 
-    solicitar(`/api/ordenestrabajo/${orden.id_orden}/resumen/`)
+    solicitar(permisos?.consultar ? `/api/ciclo-ordenes/?id_orden=${orden.id_orden}` : `/api/ordenestrabajo/${orden.id_orden}/resumen/`)
       .then((datos) => {
-        if (activo) setResumen(datos)
+        if (activo) { setResumen(permisos?.consultar ? datos.resumen : datos); setCiclo(permisos?.consultar ? datos : null) }
       })
       .catch((err) => {
         if (activo) setError(err.message)
@@ -28,12 +30,18 @@ export default function ResumenOrden({ orden, solicitar, onCerrar }) {
     return () => {
       activo = false
     }
-  }, [solicitar, orden.id_orden, revision])
+  }, [solicitar, orden.id_orden, revision, permisos?.consultar])
 
   function actualizar() {
     setError('')
     setCargando(true)
     setRevision((actual) => actual + 1)
+  }
+
+  async function actualizarCiclo() {
+    const datos = await solicitar(`/api/ciclo-ordenes/?id_orden=${orden.id_orden}`)
+    setCiclo(datos); setResumen(datos.resumen)
+    onCambioOrden?.()
   }
 
   const conceptos = resumen
@@ -99,6 +107,8 @@ export default function ResumenOrden({ orden, solicitar, onCerrar }) {
         )}
       </div>
 
+      {!cargando && !error && ciclo && <CicloOrden datos={ciclo} solicitar={solicitar} onActualizado={actualizarCiclo} onIrA={onIrA} />}
+      {!permisos?.consultar && <p>Para consultar y operar cierre, cancelación o entrega se requieren los permisos existentes de recepción.</p>}
       {resumen?.saldo_favor_pendiente_resolver && !error && <p role="status" className="presupuesto-aviso">
         Saldo a favor pendiente de resolver desde Cobros con permiso financiero. La reducción del cargo no registra automáticamente un reembolso.
       </p>}

@@ -223,6 +223,8 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
     recepcion_id = serializers.IntegerField(source="recepcion.id_recepcion", read_only=True, allow_null=True)
 
     def validate(self, attrs):
+        if not self.instance and attrs.get('estado') in ['Terminada','Cancelada']:
+            raise serializers.ValidationError({'estado':'Crea la orden abierta y usa las acciones explícitas de Resumen para terminar o cancelar.'})
         if self.instance and hasattr(self.instance, "recepcion"):
             if ("id_vehiculo" in attrs and attrs["id_vehiculo"].pk != self.instance.id_vehiculo_id
                 or "motivo" in attrs and attrs["motivo"] != self.instance.motivo):

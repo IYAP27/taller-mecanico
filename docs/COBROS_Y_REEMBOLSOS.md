@@ -1,5 +1,11 @@
 # Cobros, anulaciones y reembolsos
 
+> Etapa posterior `009`: [Cierre, cancelación y entrega](CIERRE_CANCELACION_ENTREGA.md)
+> reemplaza el bloqueo temporal de cancelación con acciones auditadas en Resumen.
+> Terminar/cancelar ya no se hace por edición del estado. Las cancelaciones nuevas
+> conservan consumo y reintegros; no reponen stock por cambiar el estado.
+
+
 Etapa `008`, 10 de noviembre de 2026. Aplicada únicamente a la base configurada
 en `backend/.env.pruebas`. Checkpoint `checkpoint/antes-cobros-20261110` sobre
 `349c1d2`. La base original no se modificó. No se instalaron dependencias ni

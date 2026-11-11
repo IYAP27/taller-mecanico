@@ -258,8 +258,10 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
         with transaction.atomic():
             lock_yard()
             fresh = Ordenestrabajo.objects.select_for_update().get(pk=serializer.instance.pk)
-            if serializer.validated_data.get("estado", fresh.estado) == "Cancelada" and fresh.ejecuciones.exists():
-                raise ValidationError({"estado": "No se puede cancelar una orden con ejecuciones. La cancelación sigue fuera del flujo de correcciones y devoluciones; requiere tratamiento posterior."})
+            if fresh.estado in ["Terminada", "Cancelada"]:
+                raise ValidationError({"estado": "La orden cerrada es de consulta. Usa Cobros o Entrega; no se reabre mediante edición."})
+            if serializer.validated_data.get("estado", fresh.estado) in ["Terminada", "Cancelada"]:
+                raise ValidationError({"estado": "Usa Terminar reparación o Cancelar desde Resumen, con auditoría y revalidación."})
             if "id_vehiculo" in serializer.validated_data:
                 if (serializer.validated_data["id_vehiculo"].pk != fresh.id_vehiculo_id
                     and fresh.presupuestos.exists()):
@@ -293,6 +295,8 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
             return Response(location_snapshot(order.pk),status=201)
 
     def destroy(self, request, *args, **kwargs):
+        if self.get_object().estado in ["Terminada", "Cancelada"]:
+            return Response({"detail":"La orden cerrada conserva su historial y no se elimina."},status=409)
         try:
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:

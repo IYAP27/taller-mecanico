@@ -14,6 +14,7 @@ from urllib.request import Request, build_opener, HTTPCookieProcessor
 import uuid
 
 from test_db_guard import test_configuration, verify_destination
+from ciclo_test_helpers import finish_http
 
 
 def main():
@@ -46,6 +47,7 @@ def main():
         Presupuestos,PartidasPresupuesto,DecisionesPresupuesto,EventosPresupuesto,Servicios,
         Diagnosticos,Recepciones,UbicacionesVehiculo,MovimientosVehiculo,EjecucionesOrden,Detalleorden,Pagos,AjustesEjecucion,AjustesCargo,MovimientosInventarioAjuste)
     from taller.models import OperacionesCobro,RegistrosCobro,AnulacionesPago,Reembolsos,AplicacionesReembolso
+    from taller.models import OperacionesOrden
     from taller.ejecucion_service import lock_execution
     logging.disable(logging.CRITICAL)
     def guard():
@@ -138,7 +140,7 @@ def main():
         statuses['reembolso parcial entre varios pagos y replay']=code
         code,_=request('POST','/api/anulaciones-pago/',{**an,'id_pago':second['id_pago'],'clave_operacion':str(uuid.uuid4())});assert code==409
         code,_,_=refund(order,[{'id_pago':second['id_pago'],'monto':'30.01'}]);assert code==409;statuses['límites y pago reembolsado no anulable']=code
-        code,_=request('PATCH',f'/api/ordenestrabajo/{order}/',{'estado':'Terminada'});assert code==200
+        code,_=finish_http(request,order);assert code==201
         code,_,_=refund(order,[{'id_pago':second['id_pago'],'monto':'30.00'}]);assert code==201;statuses['terminada resuelve saldo a favor']=code
         for row in immutable:assert Pagos.objects.filter(pk=row['id_pago']).values().get()==row
         for method in ['PATCH','PUT','DELETE']:
@@ -166,6 +168,7 @@ def main():
         guard()
         with transaction.atomic():
             lock_execution()
+            OperacionesOrden.objects.filter(id_orden_id__in=orders).delete()
             AplicacionesReembolso.objects.filter(id_orden_id__in=orders).delete();Reembolsos.objects.filter(id_orden_id__in=orders).delete()
             AnulacionesPago.objects.filter(id_orden_id__in=orders).delete();RegistrosCobro.objects.filter(id_orden_id__in=orders).delete();OperacionesCobro.objects.filter(id_orden_id__in=orders).delete();Pagos.objects.filter(id_orden_id__in=orders).delete()
             operations=AjustesEjecucion.objects.filter(id_orden_id__in=orders)

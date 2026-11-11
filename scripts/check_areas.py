@@ -15,6 +15,7 @@ from unittest.mock import patch
 import uuid
 
 from test_db_guard import test_configuration, verify_destination
+from ciclo_test_helpers import finish,cancel
 
 
 def main():
@@ -180,18 +181,18 @@ def main():
 
         def test_terminada_y_cancelada_no_liberan_lugar_salida_si(self):
             area = self.area(); self.move(area=area["id_area"])
-            for state in ["Terminada","Cancelada"]:
-                changed = self.request("patch",f"/api/ordenestrabajo/{self.orders[0].pk}/",{"estado":state})
-                self.assertEqual(changed.status_code,200)
-                self.assertEqual(self.request("get",f"/api/areas/{area['id_area']}/").json()["ocupacion"],1)
+            self.assertEqual(finish(self.client,self.orders[0].pk).status_code,201)
+            self.assertEqual(self.request("get",f"/api/areas/{area['id_area']}/").json()["ocupacion"],1)
             response = self.move(action="salida")
             self.assertEqual(response.status_code,201)
             self.assertEqual(response.json()["situacion"],"fuera")
-            self.assertEqual(response.json()["orden"]["estado"],"Cancelada")
+            self.assertEqual(response.json()["orden"]["estado"],"Terminada")
             self.assertFalse(UbicacionesVehiculo.objects.filter(id_orden=self.orders[0]).exists())
             self.assertEqual(self.request("get",f"/api/areas/{area['id_area']}/").json()["disponibles"],1)
             self.assertEqual(self.move(action="salida").status_code,409)
             self.assertEqual(self.move(area=area["id_area"]).json()["historial"][0]["tipo"],"ingreso")
+            # La cancelación se verifica en otra orden abierta, sin reabrir la terminada.
+            self.assertEqual(cancel(self.client,self.orders[1].pk).status_code,201)
 
         def test_orden_anterior_sigue_sin_asignacion_ni_historial(self):
             before = MovimientosVehiculo.objects.count()

@@ -1,5 +1,11 @@
 # Áreas del taller y ubicación física
 
+> Etapa posterior `009`: [Cierre, cancelación y entrega](CIERRE_CANCELACION_ENTREGA.md)
+> reemplaza el bloqueo temporal de cancelación con acciones auditadas en Resumen.
+> Terminar/cancelar ya no se hace por edición del estado. Las cancelaciones nuevas
+> conservan consumo y reintegros; no reponen stock por cambiar el estado.
+
+
 Aplicado exclusivamente a `taller_pruebas_20261107t213623z_3491c3`, seleccionada
 desde `backend/.env.pruebas`. Punto de control previo:
 `checkpoint/antes-areas-20261108`, sobre `bd47ce6`.

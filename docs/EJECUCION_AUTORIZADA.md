@@ -1,5 +1,11 @@
 # Ejecución desde partidas autorizadas
 
+> Etapa posterior `009`: [Cierre, cancelación y entrega](CIERRE_CANCELACION_ENTREGA.md)
+> reemplaza el bloqueo temporal de cancelación con acciones auditadas en Resumen.
+> Terminar/cancelar ya no se hace por edición del estado. Las cancelaciones nuevas
+> conservan consumo y reintegros; no reponen stock por cambiar el estado.
+
+
 > Desde SQL `008`, [Cobros y reembolsos](COBROS_Y_REEMBOLSOS.md) permite registrar
 > pagos, anulaciones y dinero devuelto con permisos financieros independientes.
 > Las menciones a ausencia de reembolsos o pagos sin ese control en este informe

@@ -549,3 +549,24 @@ class AplicacionesReembolso(models.Model):
         managed = False
         db_table = 'aplicacionesreembolso'
         unique_together = (('reembolso', 'pago'),)
+
+
+class OperacionesOrden(models.Model):
+    clave_operacion = models.UUIDField(primary_key=True)
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column='id_orden', related_name='operaciones_ciclo')
+    tipo = models.CharField(max_length=12)
+    solicitud = models.JSONField()
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column='usuario')
+    fecha = models.DateTimeField(default=timezone.now)
+    estado_anterior = models.CharField(max_length=20)
+    estado_resultante = models.CharField(max_length=20)
+    observacion = models.CharField(max_length=1000, default='')
+    motivo = models.CharField(max_length=1000, default='')
+    recibe_nombre = models.CharField(max_length=150, default='')
+    salida = models.OneToOneField(MovimientosVehiculo, models.PROTECT, db_column='id_salida', null=True, blank=True, related_name='entrega')
+    contexto = models.JSONField()
+
+    class Meta:
+        managed = False
+        db_table = 'operacionesorden'
+        unique_together = (('id_orden', 'tipo'),)

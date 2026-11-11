@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict fjP9eH5mhA6FJtcQ8uckcqPMLSg9IE5dB7NraSb4ONP0N6WIEf7ZumDcxvamcmo
+\restrict x3fHBoI13QClizITY2a2cfBqAyDt9dUl7MhbRgPoj4okYN1hG29Vn3clpeij894
 
 -- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
 -- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
@@ -45,11 +45,33 @@ $$;
 CREATE FUNCTION public.impedir_cancelar_con_ejecuciones() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE cargos numeric; cobrado numeric;
 BEGIN
-    IF NEW.estado='Cancelada' AND EXISTS(SELECT 1 FROM public.ejecucionesorden WHERE id_orden=NEW.id_orden) THEN
-        RAISE EXCEPTION 'Una orden con ejecuciones no puede cancelarse sin tratamiento de anulaciones' USING ERRCODE='23514';
-    END IF;
-    RETURN NEW;
+ IF NEW.estado IS NOT DISTINCT FROM OLD.estado THEN RETURN NEW; END IF;
+ IF OLD.estado IN ('Terminada','Cancelada') THEN
+  RAISE EXCEPTION 'La orden cerrada no se puede reabrir ni cambiar de estado' USING ERRCODE='23514';
+ END IF;
+ IF NEW.estado IN ('Terminada','Cancelada') AND NOT EXISTS (
+  SELECT 1 FROM public.operacionesorden e WHERE e.id_orden=NEW.id_orden
+   AND e.tipo=CASE WHEN NEW.estado='Terminada' THEN 'terminar' ELSE 'cancelar' END
+   AND e.estado_anterior=OLD.estado AND e.estado_resultante=NEW.estado) THEN
+  RAISE EXCEPTION 'Usa una operación explícita de cierre o cancelación con auditoría' USING ERRCODE='23514';
+ END IF;
+ IF NEW.estado='Cancelada' THEN
+  IF EXISTS(SELECT 1 FROM public.refaccionesorden WHERE id_orden=NEW.id_orden AND id_ejecucion IS NULL) THEN
+   RAISE EXCEPTION 'Refacciones históricas sin destino físico verificable: cancelación bloqueada' USING ERRCODE='23514';
+  END IF;
+  SELECT coalesce((SELECT sum(cantidad::numeric*precio_unitario) FROM public.detalleorden WHERE id_orden=NEW.id_orden),0)
+       + coalesce((SELECT sum(cantidad::numeric*precio_unitario) FROM public.refaccionesorden WHERE id_orden=NEW.id_orden),0)
+       - coalesce((SELECT sum(importe) FROM public.ajustescargo WHERE id_orden=NEW.id_orden),0) INTO cargos;
+  SELECT coalesce((SELECT sum(monto) FROM public.pagos WHERE id_orden=NEW.id_orden),0)
+       - coalesce((SELECT sum(monto) FROM public.anulacionespago WHERE id_orden=NEW.id_orden),0)
+       - coalesce((SELECT sum(monto) FROM public.reembolsos WHERE id_orden=NEW.id_orden),0) INTO cobrado;
+  IF cargos<>0 OR cobrado<>0 THEN
+   RAISE EXCEPTION 'Resolver cargos y cobros netos antes de cancelar' USING ERRCODE='23514';
+  END IF;
+ END IF;
+ RETURN NEW;
 END;
 $$;
 
@@ -1020,6 +1042,32 @@ CREATE TABLE public.operacionescobro (
 
 
 --
+-- Name: operacionesorden; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.operacionesorden (
+    clave_operacion uuid NOT NULL,
+    id_orden integer NOT NULL,
+    tipo character varying(12) NOT NULL,
+    solicitud jsonb NOT NULL,
+    usuario integer NOT NULL,
+    fecha timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    estado_anterior character varying(20) NOT NULL,
+    estado_resultante character varying(20) NOT NULL,
+    observacion character varying(1000) DEFAULT ''::character varying NOT NULL,
+    motivo character varying(1000) DEFAULT ''::character varying NOT NULL,
+    recibe_nombre character varying(150) DEFAULT ''::character varying NOT NULL,
+    id_salida integer,
+    contexto jsonb NOT NULL,
+    CONSTRAINT operacionesorden_check CHECK (((((tipo)::text = 'terminar'::text) AND ((estado_anterior)::text = ANY ((ARRAY['Pendiente'::character varying, 'En proceso'::character varying])::text[])) AND ((estado_resultante)::text = 'Terminada'::text) AND ((motivo)::text = ''::text) AND ((recibe_nombre)::text = ''::text) AND (id_salida IS NULL)) OR (((tipo)::text = 'cancelar'::text) AND ((estado_anterior)::text = ANY ((ARRAY['Pendiente'::character varying, 'En proceso'::character varying])::text[])) AND ((estado_resultante)::text = 'Cancelada'::text) AND (length(btrim((motivo)::text)) > 0) AND ((recibe_nombre)::text = ''::text) AND (id_salida IS NULL)) OR (((tipo)::text = 'entregar'::text) AND ((estado_anterior)::text = ANY ((ARRAY['Terminada'::character varying, 'Cancelada'::character varying])::text[])) AND ((estado_resultante)::text = (estado_anterior)::text) AND (length(btrim((recibe_nombre)::text)) > 0) AND ((motivo)::text = ''::text)))),
+    CONSTRAINT operacionesorden_clave_operacion_check CHECK (((substr((clave_operacion)::text, 15, 1) = '4'::text) AND (substr((clave_operacion)::text, 20, 1) = ANY (ARRAY['8'::text, '9'::text, 'a'::text, 'b'::text])))),
+    CONSTRAINT operacionesorden_contexto_check CHECK ((jsonb_typeof(contexto) = 'object'::text)),
+    CONSTRAINT operacionesorden_solicitud_check CHECK ((jsonb_typeof(solicitud) = 'object'::text)),
+    CONSTRAINT operacionesorden_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['terminar'::character varying, 'cancelar'::character varying, 'entregar'::character varying])::text[])))
+);
+
+
+--
 -- Name: ordenestrabajo; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1865,6 +1913,30 @@ ALTER TABLE ONLY public.operacionescobro
 
 
 --
+-- Name: operacionesorden operacionesorden_id_orden_tipo_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.operacionesorden
+    ADD CONSTRAINT operacionesorden_id_orden_tipo_key UNIQUE (id_orden, tipo);
+
+
+--
+-- Name: operacionesorden operacionesorden_id_salida_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.operacionesorden
+    ADD CONSTRAINT operacionesorden_id_salida_key UNIQUE (id_salida);
+
+
+--
+-- Name: operacionesorden operacionesorden_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.operacionesorden
+    ADD CONSTRAINT operacionesorden_pkey PRIMARY KEY (clave_operacion);
+
+
+--
 -- Name: ordenestrabajo orden_vehiculo_pair; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2398,6 +2470,20 @@ CREATE INDEX operaciones_cobro_orden_idx ON public.operacionescobro USING btree 
 --
 
 CREATE INDEX operaciones_cobro_usuario_idx ON public.operacionescobro USING btree (usuario);
+
+
+--
+-- Name: operaciones_orden_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX operaciones_orden_usuario_idx ON public.operacionesorden USING btree (usuario);
+
+
+--
+-- Name: orden_un_cierre_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX orden_un_cierre_idx ON public.operacionesorden USING btree (id_orden) WHERE ((tipo)::text = ANY ((ARRAY['terminar'::character varying, 'cancelar'::character varying])::text[]));
 
 
 --
@@ -2995,6 +3081,30 @@ ALTER TABLE ONLY public.operacionescobro
 
 
 --
+-- Name: operacionesorden operacionesorden_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.operacionesorden
+    ADD CONSTRAINT operacionesorden_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: operacionesorden operacionesorden_id_salida_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.operacionesorden
+    ADD CONSTRAINT operacionesorden_id_salida_fkey FOREIGN KEY (id_salida) REFERENCES public.movimientosvehiculo(id_movimiento);
+
+
+--
+-- Name: operacionesorden operacionesorden_usuario_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.operacionesorden
+    ADD CONSTRAINT operacionesorden_usuario_fkey FOREIGN KEY (usuario) REFERENCES public.auth_user(id);
+
+
+--
 -- Name: ordenestrabajo ordenestrabajo_id_mecanico_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3270,5 +3380,5 @@ ALTER TABLE ONLY public.vehiculos
 -- PostgreSQL database dump complete
 --
 
-\unrestrict fjP9eH5mhA6FJtcQ8uckcqPMLSg9IE5dB7NraSb4ONP0N6WIEf7ZumDcxvamcmo
+\unrestrict x3fHBoI13QClizITY2a2cfBqAyDt9dUl7MhbRgPoj4okYN1hG29Vn3clpeij894
 

@@ -5,6 +5,7 @@ from .recepciones import ReceptionViewSet, ReceptionPhotoContent
 from .ubicaciones import AreaViewSet
 from .ejecuciones import EjecucionViewSet
 from .ajustes import AjusteEjecucionViewSet
+from .ciclo import CicloOrdenViewSet
 from .presupuestos import PresupuestoViewSet, DiagnosticoViewSet
 
 from .auth_views import (
@@ -31,6 +32,7 @@ from .views import (
 
 
 router = DefaultRouter()
+router.register("ciclo-ordenes", CicloOrdenViewSet, basename="ciclo-orden")
 router.register("ajustes-ejecucion", AjusteEjecucionViewSet, basename="ajuste-ejecucion")
 router.register("ejecuciones", EjecucionViewSet, basename="ejecucion")
 router.register("presupuestos", PresupuestoViewSet, basename="presupuesto")

@@ -12,6 +12,7 @@ import unittest
 import uuid
 from unittest.mock import patch
 from test_db_guard import test_configuration, verify_destination
+from ciclo_test_helpers import finish
 
 
 def main():
@@ -119,10 +120,12 @@ def main():
                 self.assertEqual((p['usuario'],p['metodo'],p['referencia'],p['observacion'],p['origen']),(self.actor.pk,method,'Referencia ficticia','Observación ficticia','registrado'))
                 self.assertTrue(p['registrado_en']);self.assertEqual(p['fecha'],str(timezone.now().astimezone(__import__('zoneinfo').ZoneInfo('America/Mexico_City')).date()))
         def test_terminada_cobra_cancelada_rechaza(self):
-            verify_destination(connection);self.order.estado='Terminada';self.order.save()
+            self.assertEqual(finish(self.client,self.order.pk).status_code,201)
             payload=payment_payload(self.order);r=self.req('post','/api/pagos/',payload);self.assertEqual(r.status_code,201)
-            self.order.estado='Cancelada';self.order.save()
-            self.assertEqual(self.pay().status_code,409)
+            # Otra orden histórica cancelada: no reabrir/cancelar la recién terminada.
+            verify_destination(connection)
+            old=Ordenestrabajo.objects.create(id_vehiculo=self.car,fecha=timezone.localdate(),estado='Cancelada',motivo='Histórica ficticia')
+            self.assertEqual(self.pay(order=old).status_code,409)
             replay=self.req('post','/api/pagos/',payload);self.assertEqual(replay.status_code,200);self.assertEqual(replay.json()['resultado'],r.json()['resultado'])
         def test_historicos_no_reciben_atribuciones(self):
             p=historical(self.order,'30.45');original=Pagos.objects.filter(pk=p.pk).values().get()
@@ -182,11 +185,14 @@ def main():
             self.assertEqual(self.pay(id_orden=2147483647).status_code,404)
         def test_terminada_cancelada_permiten_reembolso_y_anulacion_sin_reabrir(self):
             for state in ['Terminada','Cancelada']:
-                verify_destination(connection);p={'id_pago':historical(self.order,'150.00').pk};self.order.estado=state;self.order.save()
-                self.assertEqual(self.req('post','/api/reembolsos/',refund_payload(self.order,p)).status_code,201)
-                p2={'id_pago':historical(self.order,'2.00').pk}
-                self.assertEqual(self.req('post','/api/anulaciones-pago/',annul_payload(self.order,p2)).status_code,201)
-                self.order.refresh_from_db();self.assertEqual(self.order.estado,state)
+                verify_destination(connection)
+                old=Ordenestrabajo.objects.create(id_vehiculo=self.car,fecha=timezone.localdate(),estado=state,motivo='Histórica ficticia')
+                Detalleorden.objects.create(id_orden=old,id_servicio=self.service,cantidad=2,precio_unitario='50')
+                p={'id_pago':historical(old,'150.00').pk}
+                self.assertEqual(self.req('post','/api/reembolsos/',refund_payload(old,p)).status_code,201)
+                p2={'id_pago':historical(old,'2.00').pk}
+                self.assertEqual(self.req('post','/api/anulaciones-pago/',annul_payload(old,p2)).status_code,201)
+                old.refresh_from_db();self.assertEqual(old.estado,state)
         def test_ajustes_crean_favor_sin_reembolso_automatico(self):
             order=self.orders[1];execution=authorize_execute(self.client,order,self.service)
             p=self.pay('100.00',order=order).json()['resultado'];before=Pagos.objects.filter(pk=p['id_pago']).values().get()
@@ -350,7 +356,7 @@ def main():
             with committed() as (items,_,__):
                 a=('post','/api/pagos/',payment_payload(items[3][0],'40'))
                 b=('patch',f'/api/ordenestrabajo/{items[3][0].pk}/',{'estado':'Cancelada'})
-                self.assertIn(self.race(items[0],[a,b]),[[201,200],[409,200]])
+                self.assertEqual(self.race(items[0],[a,b]),[201,400])
 
     before=signature()
     try:

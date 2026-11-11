@@ -5,8 +5,6 @@ import { useEffect, useState } from 'react'
 const ESTADOS = [
   'Pendiente',
   'En proceso',
-  'Terminada',
-  'Cancelada',
 ]
 
 function formularioInicial() {
@@ -191,7 +189,7 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
       {detalle && <DetalleOrden key={`${detalle.orden.id_orden}-${detalle.inicial}`} orden={detalle.orden}
-        inicial={detalle.inicial} solicitar={solicitar} permisos={permisos} onCerrar={() => setDetalle(null)} />}
+        inicial={detalle.inicial} solicitar={solicitar} permisos={permisos} onActualizar={recargar} onCerrar={() => setDetalle(null)} />}
 
       <p>
         <button type="button" disabled={ocupado || cargando || faltanCatalogos || !permisos.crear || mostrarRecepcion}
@@ -292,15 +290,16 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
           </p>
 
           <p>
-            <label htmlFor="orden-estado">Estado</label>
+            <label htmlFor="orden-estado">Estado abierto (para terminar o cancelar, usa Resumen)</label>
             <select
               id="orden-estado"
               name="estado"
               value={datos.estado}
+              disabled={['Terminada', 'Cancelada'].includes(datos.estado)}
               onChange={cambiar}
               required
             >
-              {ESTADOS.map((estado) => (
+              {[...new Set([...ESTADOS, datos.estado])].map((estado) => (
                 <option key={estado} value={estado}>
                   {estado}
                 </option>
@@ -365,7 +364,7 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
 
                     <button
                         type="button"
-                        disabled={ocupado || cargando}
+                        disabled={ocupado || cargando || ['Terminada', 'Cancelada'].includes(orden.estado)}
                         onClick={() => editar(orden)}
                     >
                         Editar
@@ -373,7 +372,7 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
 
                     <button
                         type="button"
-                        disabled={ocupado || cargando}
+                        disabled={ocupado || cargando || ['Terminada', 'Cancelada'].includes(orden.estado)}
                         onClick={() => eliminar(orden)}
                     >
                         Eliminar

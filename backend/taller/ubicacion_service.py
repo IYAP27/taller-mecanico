@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
-from .models import AreasTaller, UbicacionesVehiculo, MovimientosVehiculo, Ordenestrabajo
+from .models import AreasTaller, UbicacionesVehiculo, MovimientosVehiculo, Ordenestrabajo, OperacionesOrden
 from .recepcion_permissions import verify_test_database
 
 
@@ -32,6 +32,8 @@ def register_movement(order_id, user, action, area_id=None, observation="", mome
     with transaction.atomic():
         lock_yard()
         order = get_object_or_404(Ordenestrabajo.objects.select_for_update(),pk=order_id)
+        if OperacionesOrden.objects.filter(id_orden=order,tipo="entregar").exists():
+            raise PhysicalConflict("La entrega de esta orden ya está registrada; un ingreso posterior requiere otra orden.")
         current = UbicacionesVehiculo.objects.select_for_update().filter(id_vehiculo_id=order.id_vehiculo_id).first()
         if current and current.id_orden_id != order.pk:
             raise PhysicalConflict("El vehículo ya está presente en otra orden; usa esa orden para moverlo o registrar su salida.")

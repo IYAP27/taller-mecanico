@@ -134,3 +134,8 @@
 .cobro-form input, .cobro-form select, .cobro-form textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
 .cobro-form textarea { min-height: 5rem; }
 @media (min-width: 720px) { .cobro-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cobro-form > p, .cobro-form > button { grid-column: 1 / -1; } }
+
+.ciclo-acciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-block: 18px; }
+.ciclo-acciones article { min-width: 0; }
+.ciclo-pendiente { grid-column: 1 / -1; padding: 12px; border: 1px solid var(--borde); border-radius: 8px; }
+.ciclo-pendiente input[type="checkbox"], .cobro-form input[type="checkbox"] { width: 20px; min-height: 20px; }

@@ -11,6 +11,7 @@ import unittest
 import uuid
 from unittest.mock import patch
 from test_db_guard import test_configuration, verify_destination
+from ciclo_test_helpers import finish,finish_payload,cancel
 
 
 def main():
@@ -135,7 +136,7 @@ def main():
             payload=self.payload(self.serviceline)
             result=self.req('post','/api/ejecuciones/',payload);self.assertEqual(result.status_code,201)
             execution=result.json()['ejecucion']
-            self.assertEqual(self.req('patch',f'/api/ordenestrabajo/{self.orders[0].pk}/',{'estado':'Terminada'}).status_code,200)
+            self.assertEqual(finish(self.client,self.orders[0].pk).status_code,201)
             repeat=self.req('post','/api/ejecuciones/',payload);self.assertEqual(repeat.status_code,200)
             self.assertTrue(repeat.json()['repetida']);self.assertEqual(repeat.json()['ejecucion'],execution)
             self.assertEqual(self.execute(self.serviceline).status_code,409)
@@ -202,7 +203,7 @@ def main():
                 with transaction.atomic():
                     verify_destination(connection);Ordenestrabajo.objects.filter(pk=self.orders[0].pk).update(estado='Cancelada')
             self.orders[0].refresh_from_db();self.assertEqual(self.orders[0].estado,'Pendiente')
-            self.assertEqual(self.req('patch',f'/api/ordenestrabajo/{self.orders[1].pk}/',{'estado':'Cancelada'}).status_code,200)
+            self.assertEqual(cancel(self.client,self.orders[1].pk).status_code,201)
             self.assertEqual(self.execute(id_orden=self.orders[1].pk).status_code,409)
 
         def test_partidas_ajenas_borrador_pendiente_rechazado_no_ejecutables(self):
@@ -284,6 +285,8 @@ def main():
         finally:
             with transaction.atomic():
                 lock_execution()
+                from taller.models import OperacionesOrden
+                OperacionesOrden.objects.filter(id_orden__in=orders).delete()
                 Refaccionesorden.objects.filter(id_orden__in=orders).delete();Detalleorden.objects.filter(id_orden__in=orders).delete()
                 EjecucionesOrden.objects.filter(id_orden__in=orders).delete()
                 for budget in Presupuestos.objects.filter(id_orden__in=orders).order_by('-version'):
@@ -352,7 +355,7 @@ def main():
                     finally:connections['default'].close()
                 with ThreadPoolExecutor(max_workers=2) as pool:
                     a,b=pool.submit(cancel),pool.submit(use);result=[a.result(timeout=20),b.result(timeout=20)]
-                self.assertIn(result,[[200,409],[400,201]])
+                self.assertEqual(result,[400,201])
                 state=Ordenestrabajo.objects.get(pk=items[3][0].pk).estado
                 self.assertFalse(state=='Cancelada' and EjecucionesOrden.objects.filter(id_orden=items[3][0]).exists())
 

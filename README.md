@@ -3,7 +3,7 @@
 Aplicación con React/Vite, Django/DRF y PostgreSQL. Incluye respaldo, configuración
 de pruebas, clientes ampliados, recepción con fotos privadas y áreas/ubicación
 física de vehículos, clasificación/compatibilidad de refacciones y diagnóstico,
-presupuesto versionado, decisión manual, ejecución autorizada, correcciones/devoluciones y control de cobros/reembolsos en la orden. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
+presupuesto versionado, decisión manual, ejecución autorizada, correcciones/devoluciones y control de cobros/reembolsos, cierre, cancelación y entrega en la orden. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
 la base original conserva su esquema y sus datos anteriores.
 
 ## Estructura
@@ -102,7 +102,7 @@ no crea bases ni tablas al importar la configuración.
 ## Compatibilidad con la base original
 
 Esta revisión requiere `001` (clientes), `002` (recepción), `003` (áreas/ubicación),
-`004` (clasificación/compatibilidad), `005` (diagnóstico/presupuesto/autorización), `006` (ejecución autorizada), `007` (correcciones/devoluciones) y `008` (cobros/reembolsos). Usar siempre
+`004` (clasificación/compatibilidad), `005` (diagnóstico/presupuesto/autorización), `006` (ejecución autorizada), `007` (correcciones/devoluciones), `008` (cobros/reembolsos) y `009` (cierre/cancelación/entrega). Usar siempre
 `--settings=config.settings_test` al iniciarla: la base original aún tiene el
 esquema previo. El arranque con `config.settings` corresponde a la revisión
 anterior del código. No se debe aplicar el SQL nuevo a la base original.
@@ -240,7 +240,7 @@ cargos al reintentar.
 
 Servicios y refacciones de la orden quedan de consulta; las nuevas ejecuciones
 no se editan/borran por CRUD. Los históricos siguen separados sin atribuirles
-presupuestos inexistentes. No se puede cancelar una orden con ejecuciones: ese tratamiento sigue pendiente. Pagos y ubicación permanecen independientes.
+presupuestos inexistentes. La cancelación usa ahora la acción explícita de Resumen: exige cargos y cobrado netos en cero, y bloquea piezas históricas sin destino verificable. Pagos y ubicación permanecen independientes.
 
 Con ejecuciones previas, una versión nueva empieza vacía y requiere confirmar
 el alcance adicional antes de emitir. No se copian pendientes ni cantidades ya
@@ -286,3 +286,25 @@ Se requieren permisos financieros explícitos: `view_pagos`, `add_pagos`,
 Recepción por sí sola no habilita facultades financieras; superusuarios activos
 pueden operar. Ver [Cobros y reembolsos](docs/COBROS_Y_REEMBOLSOS.md) para asignación,
 API, cálculos, transacciones, verificaciones y pasos de prueba en pantalla.
+
+
+## Cierre, cancelación y entrega
+
+**Detalle → Resumen** muestra **Terminar reparación**, **Cancelar orden** y
+**Registrar entrega**, con los motivos de bloqueo y el siguiente paso. Terminar
+puede dejar saldo para cobrar después y conserva la ubicación; exige revisar
+cada partida autorizada pendiente y su motivo para dejarla sin ejecutar.
+
+Cancelar exige orden abierta, motivo, cargos netos y cobrado neto en cero. No
+repone stock ni mueve el vehículo. Las cancelaciones nuevas conservan consumo y
+reintegros registrados, incluso devoluciones dañadas; se bloquean piezas
+históricas sin evidencia física. Se conserva el cálculo previo de cancelaciones
+anteriores, sin inventar reintegros ni auditoría.
+
+Entregar exige Terminada/Cancelada y ambos saldos en cero; registra quien recibe,
+observación, usuario y hora del servidor. Si el vehículo está dentro, registra
+salida y libera el lugar atómicamente. Si salió antes, conserva esa salida.
+Entrega y reparación se muestran por separado. Se impiden los cambios terminales
+por CRUD, reaperturas y duplicados; se reutilizan los permisos de Recepción sin
+otorgar acceso financiero. Ver [Cierre, cancelación y entrega](docs/CIERRE_CANCELACION_ENTREGA.md)
+para SQL `009`, condiciones históricas, permisos, API y verificaciones.
