@@ -330,34 +330,10 @@ class RefaccionOrdenSerializer(CargoOrigenSerializer):
         read_only_fields = fields
 
 class PagoSerializer(serializers.ModelSerializer):
-    id_orden = serializers.PrimaryKeyRelatedField(
-        queryset=Ordenestrabajo.objects.all(),
-    )
-
-    monto = serializers.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        min_value=Decimal("0.01"),
-    )
-
-    metodo = serializers.ChoiceField(
-        choices=[
-            "Efectivo",
-            "Tarjeta",
-            "Transferencia",
-        ],
-    )
-
     class Meta:
         model = Pagos
-        fields = [
-            "id_pago",
-            "id_orden",
-            "fecha",
-            "monto",
-            "metodo",
-        ]
-        read_only_fields = ["id_pago"]
+        fields = ['id_pago', 'id_orden', 'fecha', 'monto', 'metodo']
+        read_only_fields = fields
 
 class CompraSerializer(serializers.ModelSerializer):
     id_proveedor = serializers.PrimaryKeyRelatedField(

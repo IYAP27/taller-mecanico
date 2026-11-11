@@ -185,7 +185,7 @@ def main():
             repeat=self.req('post','/api/ajustes-ejecucion/',payload);self.assertEqual(repeat.status_code,200)
             self.assertEqual(repeat.json()['ajuste'],first.json()['ajuste']);self.assertTrue(repeat.json()['repetida'])
             self.assertEqual(self.adjust().status_code,409)
-            self.assertEqual(AjustesCargo.objects.count(),1);self.assertEqual(MovimientosInventarioAjuste.objects.count(),1)
+            self.assertEqual(AjustesCargo.objects.filter(id_orden__in=self.orders).count(),1);self.assertEqual(MovimientosInventarioAjuste.objects.filter(ajuste__id_orden__in=self.orders).count(),1)
             replay={'id_orden':self.orders[0].pk,'id_partida':self.part_execution['id_partida'],'cantidad':3,'clave_operacion':self.part_execution['clave_operacion']}
             execution=self.req('post','/api/ejecuciones/',replay)
             self.assertEqual(execution.status_code,200);self.assertEqual(execution.json()['ejecucion'],self.part_execution)
@@ -205,7 +205,7 @@ def main():
                 {'confirmar_no_utilizada':True},{'precio_unitario':'0.01'},{'usuario':0},{'cantidad_disponible':99},
                 {'clave_operacion':str(uuid.uuid1())}]:
                 result=self.adjust(**extra);self.assertIn(result.status_code,[400,409])
-            self.assertEqual(AjustesEjecucion.objects.count(),0)
+            self.assertEqual(AjustesEjecucion.objects.filter(id_orden__in=self.orders).count(),0)
             self.assertEqual(self.adjust(self.service_execution).status_code,400)
             self.assertEqual(self.adjust(tipo='correccion_servicio',condicion='').status_code,400)
 
@@ -233,7 +233,7 @@ def main():
             for target in ['taller.ajuste_service.MovimientosInventarioAjuste.objects.create','taller.ajuste_service.validar_existencias']:
                 with patch(target,side_effect=ValidationError('Fallo ficticio')):
                     self.assertEqual(self.req('post','/api/ajustes-ejecucion/',payload).status_code,400)
-                self.assertEqual((AjustesEjecucion.objects.count(),AjustesCargo.objects.count(),MovimientosInventarioAjuste.objects.count()),(0,0,0))
+                self.assertEqual((AjustesEjecucion.objects.filter(id_orden__in=self.orders).count(),AjustesCargo.objects.filter(id_orden__in=self.orders).count(),MovimientosInventarioAjuste.objects.filter(ajuste__id_orden__in=self.orders).count()),(0,0,0))
             self.assertEqual(signature(['ejecucionesorden','detalleorden','refaccionesorden','pagos']),original)
             self.assertEqual(self.req('post','/api/ajustes-ejecucion/',payload).status_code,201)
 

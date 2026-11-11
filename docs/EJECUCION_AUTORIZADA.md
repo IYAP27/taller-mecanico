@@ -1,5 +1,12 @@
 # Ejecución desde partidas autorizadas
 
+> Desde SQL `008`, [Cobros y reembolsos](COBROS_Y_REEMBOLSOS.md) permite registrar
+> pagos, anulaciones y dinero devuelto con permisos financieros independientes.
+> Las menciones a ausencia de reembolsos o pagos sin ese control en este informe
+> describen la etapa original. Los ajustes no reembolsan automáticamente; el saldo
+> actual usa cobrado neto. La cancelación con ejecuciones continúa bloqueada.
+
+
 SQL `006`, aplicado únicamente en la copia elegida por `backend/.env.pruebas`.
 Checkpoint previo: `checkpoint/antes-ejecucion-20261109`, sobre `5a1e29c`.
 La base original no se modificó. No se instalaron paquetes ni se ejecutaron

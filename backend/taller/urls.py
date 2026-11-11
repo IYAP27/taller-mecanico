@@ -1,3 +1,4 @@
+from .cobros import PagoViewSet, CobrosViewSet, AnulacionPagoViewSet, ReembolsoViewSet
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 from .recepciones import ReceptionViewSet, ReceptionPhotoContent
@@ -23,7 +24,6 @@ from .views import (
     OrdenTrabajoViewSet,
     DetalleOrdenViewSet,
     RefaccionOrdenViewSet,
-    PagoViewSet,
     CompraViewSet,
     DetalleCompraViewSet,
     CitaViewSet,
@@ -117,6 +117,10 @@ router.register(
     DiagnosticoViewSet,
     basename="diagnostico",
 )
+
+router.register("cobros", CobrosViewSet, basename="cobros")
+router.register("anulaciones-pago", AnulacionPagoViewSet, basename="anulacion-pago")
+router.register("reembolsos", ReembolsoViewSet, basename="reembolso")
 
 urlpatterns = [
     path("recepciones/<int:pk>/fotos/<int:foto_id>/contenido/", ReceptionPhotoContent.as_view(), name="foto-recepcion-contenido"),

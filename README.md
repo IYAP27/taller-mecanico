@@ -3,7 +3,7 @@
 Aplicación con React/Vite, Django/DRF y PostgreSQL. Incluye respaldo, configuración
 de pruebas, clientes ampliados, recepción con fotos privadas y áreas/ubicación
 física de vehículos, clasificación/compatibilidad de refacciones y diagnóstico,
-presupuesto versionado, decisión manual, ejecución autorizada y correcciones/devoluciones en la orden. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
+presupuesto versionado, decisión manual, ejecución autorizada, correcciones/devoluciones y control de cobros/reembolsos en la orden. Los cambios de esquema se aplicaron únicamente a la copia de pruebas;
 la base original conserva su esquema y sus datos anteriores.
 
 ## Estructura
@@ -102,13 +102,13 @@ no crea bases ni tablas al importar la configuración.
 ## Compatibilidad con la base original
 
 Esta revisión requiere `001` (clientes), `002` (recepción), `003` (áreas/ubicación),
-`004` (clasificación/compatibilidad), `005` (diagnóstico/presupuesto/autorización), `006` (ejecución autorizada) y `007` (correcciones/devoluciones). Usar siempre
+`004` (clasificación/compatibilidad), `005` (diagnóstico/presupuesto/autorización), `006` (ejecución autorizada), `007` (correcciones/devoluciones) y `008` (cobros/reembolsos). Usar siempre
 `--settings=config.settings_test` al iniciarla: la base original aún tiene el
 esquema previo. El arranque con `config.settings` corresponde a la revisión
 anterior del código. No se debe aplicar el SQL nuevo a la base original.
 
-Los procesos de desarrollo se iniciaron para verificar la etapa de presupuestos
-y ejecución con `config.settings_test` y Vite. No hay despliegue de producción
+Los procesos de desarrollo se iniciaron para verificar las etapas integradas
+y el flujo financiero con `config.settings_test` y Vite. No hay despliegue de producción
 configurado: `DEBUG`, hosts, HTTPS y gestión de secretos requieren revisión antes
 de publicar el sistema.
 
@@ -213,7 +213,7 @@ en pantalla. No se modificó el mecanismo de inventario ni se agregaron paquetes
 ## Diagnóstico, presupuesto y autorización
 
 **Órdenes → Abrir detalle** reúne Resumen, Recepción, Ubicación, Diagnóstico y
-Presupuesto, con acceso a Servicios ejecutados, Refacciones asignadas y Pagos.
+Presupuesto, con acceso a Servicios ejecutados, Refacciones asignadas y Cobros.
 Los diagnósticos anteriores se conservan; los nuevos registran fecha/usuario del
 servidor y trabajo recomendado. Para consultar se requiere el permiso existente
 de consulta de recepción, y para operar ambos permisos del grupo Recepción o
@@ -240,8 +240,7 @@ cargos al reintentar.
 
 Servicios y refacciones de la orden quedan de consulta; las nuevas ejecuciones
 no se editan/borran por CRUD. Los históricos siguen separados sin atribuirles
-presupuestos inexistentes. No se puede cancelar una orden con ejecuciones hasta
-implementar anulaciones/devoluciones. Pagos y ubicación permanecen independientes.
+presupuestos inexistentes. No se puede cancelar una orden con ejecuciones: ese tratamiento sigue pendiente. Pagos y ubicación permanecen independientes.
 
 Con ejecuciones previas, una versión nueva empieza vacía y requiere confirmar
 el alcance adicional antes de emitir. No se copian pendientes ni cantidades ya
@@ -259,8 +258,31 @@ Solo las piezas no utilizadas o devueltas aptas vuelven a disponibilidad.
 
 Las cantidades históricas y cargos originales no se editan. Se muestran cantidades
 revertidas/netas y cargos netos, sin reabrir lo autorizado ni duplicar movimientos.
-El saldo a favor queda pendiente de resolver: no hay reembolsos ni cambios de pagos.
+El ajuste deja saldo a favor sin registrar un reembolso automático. Su resolución
+manual se gestiona ahora desde Cobros con permisos financieros específicos.
 Cancelación y operaciones nuevas en órdenes terminadas/canceladas siguen bloqueadas.
 
 Consultar [Correcciones y devoluciones](docs/CORRECCIONES_Y_DEVOLUCIONES.md) para
 SQL `007`, permisos existentes, fórmulas, reintentos y pasos de prueba.
+
+
+## Cobros y reembolsos
+
+**Detalle de orden → Cobros** reúne pagos recibidos, anulaciones de registros y
+reembolsos manuales con su historial. Los pagos anteriores conservan importes y
+fechas sin atribuirles metadatos inexistentes. Los nuevos registran usuario/hora
+servidor; abonos hasta liquidar, sin anticipos ni sobrepagos. Se puede cobrar una
+orden terminada con saldo; una cancelada no admite nuevos cobros.
+
+Anular un registro exige motivo y no significa devolver dinero. Un reembolso
+registra dinero ya devuelto, vinculado a uno o varios pagos vigentes; solo hasta
+el saldo a favor y la disponibilidad individual. No ejecuta transferencias ni
+cambia cargos, inventario, ubicación o reparación. Los pagos, anulaciones y
+reembolsos no se editan ni borran. Saldos calculados con decimales en el servidor,
+bloqueos coordinados con ajustes y claves de operación para reintentos.
+
+Se requieren permisos financieros explícitos: `view_pagos`, `add_pagos`,
+`anular_pagos` y `reembolsar_pagos`, según acción. SQL `008` los crea sin asignarlos.
+Recepción por sí sola no habilita facultades financieras; superusuarios activos
+pueden operar. Ver [Cobros y reembolsos](docs/COBROS_Y_REEMBOLSOS.md) para asignación,
+API, cálculos, transacciones, verificaciones y pasos de prueba en pantalla.

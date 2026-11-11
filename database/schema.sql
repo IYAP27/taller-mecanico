@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict JxQn3kwnNve0TX7XsAtXIYjwfWGdCqRnICsZCRuHHkXdnFEMw0M2xf6uNqC8QIC
+\restrict fjP9eH5mhA6FJtcQ8uckcqPMLSg9IE5dB7NraSb4ONP0N6WIEf7ZumDcxvamcmo
 
 -- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
 -- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
@@ -184,6 +184,64 @@ CREATE TABLE public.ajustesejecucion (
 
 ALTER TABLE public.ajustesejecucion ALTER COLUMN id_ajuste ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME public.ajustesejecucion_id_ajuste_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: anulacionespago; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.anulacionespago (
+    id_anulacion integer NOT NULL,
+    clave_operacion uuid NOT NULL,
+    id_orden integer NOT NULL,
+    id_pago integer NOT NULL,
+    monto numeric(10,2) NOT NULL,
+    motivo character varying(1000) NOT NULL,
+    CONSTRAINT anulacionespago_monto_check CHECK ((monto > (0)::numeric)),
+    CONSTRAINT anulacionespago_motivo_check CHECK ((length(btrim((motivo)::text)) > 0))
+);
+
+
+--
+-- Name: anulacionespago_id_anulacion_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.anulacionespago ALTER COLUMN id_anulacion ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.anulacionespago_id_anulacion_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: aplicacionesreembolso; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.aplicacionesreembolso (
+    id_aplicacion integer NOT NULL,
+    id_reembolso integer NOT NULL,
+    id_orden integer NOT NULL,
+    id_pago integer NOT NULL,
+    monto numeric(10,2) NOT NULL,
+    CONSTRAINT aplicacionesreembolso_monto_check CHECK ((monto > (0)::numeric))
+);
+
+
+--
+-- Name: aplicacionesreembolso_id_aplicacion_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.aplicacionesreembolso ALTER COLUMN id_aplicacion ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.aplicacionesreembolso_id_aplicacion_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -945,6 +1003,23 @@ ALTER TABLE public.movimientosvehiculo ALTER COLUMN id_movimiento ADD GENERATED 
 
 
 --
+-- Name: operacionescobro; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.operacionescobro (
+    clave_operacion uuid NOT NULL,
+    id_orden integer NOT NULL,
+    tipo character varying(12) NOT NULL,
+    solicitud jsonb NOT NULL,
+    usuario integer NOT NULL,
+    fecha timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT operacionescobro_clave_operacion_check CHECK (((substr((clave_operacion)::text, 15, 1) = '4'::text) AND (substr((clave_operacion)::text, 20, 1) = ANY (ARRAY['8'::text, '9'::text, 'a'::text, 'b'::text])))),
+    CONSTRAINT operacionescobro_solicitud_check CHECK ((jsonb_typeof(solicitud) = 'object'::text)),
+    CONSTRAINT operacionescobro_tipo_check CHECK (((tipo)::text = ANY ((ARRAY['cobro'::character varying, 'anulacion'::character varying, 'reembolso'::character varying])::text[])))
+);
+
+
+--
 -- Name: ordenestrabajo; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1150,6 +1225,38 @@ ALTER TABLE public.recepciones ALTER COLUMN id_recepcion ADD GENERATED ALWAYS AS
 
 
 --
+-- Name: reembolsos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reembolsos (
+    id_reembolso integer NOT NULL,
+    clave_operacion uuid NOT NULL,
+    id_orden integer NOT NULL,
+    monto numeric(24,2) NOT NULL,
+    metodo character varying(20) NOT NULL,
+    referencia character varying(200) DEFAULT ''::character varying NOT NULL,
+    motivo character varying(1000) NOT NULL,
+    CONSTRAINT reembolsos_metodo_check CHECK (((metodo)::text = ANY ((ARRAY['Efectivo'::character varying, 'Tarjeta'::character varying, 'Transferencia'::character varying])::text[]))),
+    CONSTRAINT reembolsos_monto_check CHECK ((monto > (0)::numeric)),
+    CONSTRAINT reembolsos_motivo_check CHECK ((length(btrim((motivo)::text)) > 0))
+);
+
+
+--
+-- Name: reembolsos_id_reembolso_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reembolsos ALTER COLUMN id_reembolso ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.reembolsos_id_reembolso_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: refacciones; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1203,6 +1310,34 @@ CREATE TABLE public.refaccionesorden (
 
 ALTER TABLE public.refaccionesorden ALTER COLUMN id_refaccion_orden ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME public.refaccionesorden_id_refaccion_orden_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: registroscobro; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.registroscobro (
+    id_registro integer NOT NULL,
+    clave_operacion uuid NOT NULL,
+    id_orden integer NOT NULL,
+    id_pago integer NOT NULL,
+    referencia character varying(200) DEFAULT ''::character varying NOT NULL,
+    observacion character varying(1000) DEFAULT ''::character varying NOT NULL
+);
+
+
+--
+-- Name: registroscobro_id_registro_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.registroscobro ALTER COLUMN id_registro ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.registroscobro_id_registro_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -1351,6 +1486,46 @@ ALTER TABLE ONLY public.ajustesejecucion
 
 ALTER TABLE ONLY public.ajustesejecucion
     ADD CONSTRAINT ajustesejecucion_pkey PRIMARY KEY (id_ajuste);
+
+
+--
+-- Name: anulacionespago anulacionespago_clave_operacion_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anulacionespago
+    ADD CONSTRAINT anulacionespago_clave_operacion_key UNIQUE (clave_operacion);
+
+
+--
+-- Name: anulacionespago anulacionespago_id_pago_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anulacionespago
+    ADD CONSTRAINT anulacionespago_id_pago_key UNIQUE (id_pago);
+
+
+--
+-- Name: anulacionespago anulacionespago_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anulacionespago
+    ADD CONSTRAINT anulacionespago_pkey PRIMARY KEY (id_anulacion);
+
+
+--
+-- Name: aplicacionesreembolso aplicacionesreembolso_id_reembolso_id_pago_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aplicacionesreembolso
+    ADD CONSTRAINT aplicacionesreembolso_id_reembolso_id_pago_key UNIQUE (id_reembolso, id_pago);
+
+
+--
+-- Name: aplicacionesreembolso aplicacionesreembolso_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aplicacionesreembolso
+    ADD CONSTRAINT aplicacionesreembolso_pkey PRIMARY KEY (id_aplicacion);
 
 
 --
@@ -1674,6 +1849,22 @@ ALTER TABLE ONLY public.movimientosvehiculo
 
 
 --
+-- Name: operacionescobro operacionescobro_clave_operacion_id_orden_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.operacionescobro
+    ADD CONSTRAINT operacionescobro_clave_operacion_id_orden_key UNIQUE (clave_operacion, id_orden);
+
+
+--
+-- Name: operacionescobro operacionescobro_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.operacionescobro
+    ADD CONSTRAINT operacionescobro_pkey PRIMARY KEY (clave_operacion);
+
+
+--
 -- Name: ordenestrabajo orden_vehiculo_pair; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1687,6 +1878,14 @@ ALTER TABLE ONLY public.ordenestrabajo
 
 ALTER TABLE ONLY public.ordenestrabajo
     ADD CONSTRAINT ordenestrabajo_pkey PRIMARY KEY (id_orden);
+
+
+--
+-- Name: pagos pagos_id_orden_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pagos
+    ADD CONSTRAINT pagos_id_orden_unique UNIQUE (id_pago, id_orden);
 
 
 --
@@ -1786,6 +1985,30 @@ ALTER TABLE ONLY public.recepciones
 
 
 --
+-- Name: reembolsos reembolsos_clave_operacion_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reembolsos
+    ADD CONSTRAINT reembolsos_clave_operacion_key UNIQUE (clave_operacion);
+
+
+--
+-- Name: reembolsos reembolsos_id_reembolso_id_orden_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reembolsos
+    ADD CONSTRAINT reembolsos_id_reembolso_id_orden_key UNIQUE (id_reembolso, id_orden);
+
+
+--
+-- Name: reembolsos reembolsos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reembolsos
+    ADD CONSTRAINT reembolsos_pkey PRIMARY KEY (id_reembolso);
+
+
+--
 -- Name: refacciones refacciones_codigo_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1815,6 +2038,30 @@ ALTER TABLE ONLY public.refaccionesorden
 
 ALTER TABLE ONLY public.refaccionesorden
     ADD CONSTRAINT refaccionesorden_pkey PRIMARY KEY (id_refaccion_orden);
+
+
+--
+-- Name: registroscobro registroscobro_clave_operacion_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registroscobro
+    ADD CONSTRAINT registroscobro_clave_operacion_key UNIQUE (clave_operacion);
+
+
+--
+-- Name: registroscobro registroscobro_id_pago_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registroscobro
+    ADD CONSTRAINT registroscobro_id_pago_key UNIQUE (id_pago);
+
+
+--
+-- Name: registroscobro registroscobro_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registroscobro
+    ADD CONSTRAINT registroscobro_pkey PRIMARY KEY (id_registro);
 
 
 --
@@ -1916,10 +2163,24 @@ CREATE INDEX ajustes_usuario_idx ON public.ajustesejecucion USING btree (usuario
 
 
 --
+-- Name: anulaciones_pago_orden_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX anulaciones_pago_orden_idx ON public.anulacionespago USING btree (id_orden);
+
+
+--
 -- Name: aplicaciones_no_duplicadas; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX aplicaciones_no_duplicadas ON public.aplicacionesrefaccion USING btree (id_refaccion, public.normalizar_compatibilidad((marca)::text), public.normalizar_compatibilidad((modelo)::text), anio_inicial, anio_final, public.normalizar_compatibilidad((motorizacion)::text));
+
+
+--
+-- Name: aplicaciones_reembolso_pago_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX aplicaciones_reembolso_pago_idx ON public.aplicacionesreembolso USING btree (id_pago);
 
 
 --
@@ -2126,6 +2387,20 @@ CREATE INDEX movimientos_usuario_idx ON public.movimientosvehiculo USING btree (
 
 
 --
+-- Name: operaciones_cobro_orden_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX operaciones_cobro_orden_idx ON public.operacionescobro USING btree (id_orden, fecha);
+
+
+--
+-- Name: operaciones_cobro_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX operaciones_cobro_usuario_idx ON public.operacionescobro USING btree (usuario);
+
+
+--
 -- Name: partidas_refaccion_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2186,6 +2461,20 @@ CREATE INDEX recepciones_ingreso_idx ON public.recepciones USING btree (fecha_in
 --
 
 CREATE INDEX recepciones_usuario_idx ON public.recepciones USING btree (usuario_recibe);
+
+
+--
+-- Name: reembolsos_orden_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reembolsos_orden_idx ON public.reembolsos USING btree (id_orden);
+
+
+--
+-- Name: registros_cobro_orden_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX registros_cobro_orden_idx ON public.registroscobro USING btree (id_orden);
 
 
 --
@@ -2335,6 +2624,86 @@ ALTER TABLE ONLY public.ajustesejecucion
 
 ALTER TABLE ONLY public.ajustesejecucion
     ADD CONSTRAINT ajustesejecucion_usuario_fkey FOREIGN KEY (usuario) REFERENCES public.auth_user(id);
+
+
+--
+-- Name: anulacionespago anulacionespago_clave_operacion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anulacionespago
+    ADD CONSTRAINT anulacionespago_clave_operacion_fkey FOREIGN KEY (clave_operacion) REFERENCES public.operacionescobro(clave_operacion);
+
+
+--
+-- Name: anulacionespago anulacionespago_clave_operacion_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anulacionespago
+    ADD CONSTRAINT anulacionespago_clave_operacion_id_orden_fkey FOREIGN KEY (clave_operacion, id_orden) REFERENCES public.operacionescobro(clave_operacion, id_orden);
+
+
+--
+-- Name: anulacionespago anulacionespago_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anulacionespago
+    ADD CONSTRAINT anulacionespago_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: anulacionespago anulacionespago_id_pago_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anulacionespago
+    ADD CONSTRAINT anulacionespago_id_pago_fkey FOREIGN KEY (id_pago) REFERENCES public.pagos(id_pago);
+
+
+--
+-- Name: anulacionespago anulacionespago_id_pago_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.anulacionespago
+    ADD CONSTRAINT anulacionespago_id_pago_id_orden_fkey FOREIGN KEY (id_pago, id_orden) REFERENCES public.pagos(id_pago, id_orden);
+
+
+--
+-- Name: aplicacionesreembolso aplicacionesreembolso_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aplicacionesreembolso
+    ADD CONSTRAINT aplicacionesreembolso_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: aplicacionesreembolso aplicacionesreembolso_id_pago_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aplicacionesreembolso
+    ADD CONSTRAINT aplicacionesreembolso_id_pago_fkey FOREIGN KEY (id_pago) REFERENCES public.pagos(id_pago);
+
+
+--
+-- Name: aplicacionesreembolso aplicacionesreembolso_id_pago_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aplicacionesreembolso
+    ADD CONSTRAINT aplicacionesreembolso_id_pago_id_orden_fkey FOREIGN KEY (id_pago, id_orden) REFERENCES public.pagos(id_pago, id_orden);
+
+
+--
+-- Name: aplicacionesreembolso aplicacionesreembolso_id_reembolso_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aplicacionesreembolso
+    ADD CONSTRAINT aplicacionesreembolso_id_reembolso_fkey FOREIGN KEY (id_reembolso) REFERENCES public.reembolsos(id_reembolso);
+
+
+--
+-- Name: aplicacionesreembolso aplicacionesreembolso_id_reembolso_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aplicacionesreembolso
+    ADD CONSTRAINT aplicacionesreembolso_id_reembolso_id_orden_fkey FOREIGN KEY (id_reembolso, id_orden) REFERENCES public.reembolsos(id_reembolso, id_orden);
 
 
 --
@@ -2610,6 +2979,22 @@ ALTER TABLE ONLY public.movimientosvehiculo
 
 
 --
+-- Name: operacionescobro operacionescobro_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.operacionescobro
+    ADD CONSTRAINT operacionescobro_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: operacionescobro operacionescobro_usuario_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.operacionescobro
+    ADD CONSTRAINT operacionescobro_usuario_fkey FOREIGN KEY (usuario) REFERENCES public.auth_user(id);
+
+
+--
 -- Name: ordenestrabajo ordenestrabajo_id_mecanico_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2706,6 +3091,30 @@ ALTER TABLE ONLY public.recepciones
 
 
 --
+-- Name: reembolsos reembolsos_clave_operacion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reembolsos
+    ADD CONSTRAINT reembolsos_clave_operacion_fkey FOREIGN KEY (clave_operacion) REFERENCES public.operacionescobro(clave_operacion);
+
+
+--
+-- Name: reembolsos reembolsos_clave_operacion_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reembolsos
+    ADD CONSTRAINT reembolsos_clave_operacion_id_orden_fkey FOREIGN KEY (clave_operacion, id_orden) REFERENCES public.operacionescobro(clave_operacion, id_orden);
+
+
+--
+-- Name: reembolsos reembolsos_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reembolsos
+    ADD CONSTRAINT reembolsos_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
 -- Name: refaccionesorden refaccion_ejecucion_orden_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2743,6 +3152,46 @@ ALTER TABLE ONLY public.refaccionesorden
 
 ALTER TABLE ONLY public.refaccionesorden
     ADD CONSTRAINT refaccionesorden_id_refaccion_fkey FOREIGN KEY (id_refaccion) REFERENCES public.refacciones(id_refaccion);
+
+
+--
+-- Name: registroscobro registroscobro_clave_operacion_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registroscobro
+    ADD CONSTRAINT registroscobro_clave_operacion_fkey FOREIGN KEY (clave_operacion) REFERENCES public.operacionescobro(clave_operacion);
+
+
+--
+-- Name: registroscobro registroscobro_clave_operacion_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registroscobro
+    ADD CONSTRAINT registroscobro_clave_operacion_id_orden_fkey FOREIGN KEY (clave_operacion, id_orden) REFERENCES public.operacionescobro(clave_operacion, id_orden);
+
+
+--
+-- Name: registroscobro registroscobro_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registroscobro
+    ADD CONSTRAINT registroscobro_id_orden_fkey FOREIGN KEY (id_orden) REFERENCES public.ordenestrabajo(id_orden);
+
+
+--
+-- Name: registroscobro registroscobro_id_pago_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registroscobro
+    ADD CONSTRAINT registroscobro_id_pago_fkey FOREIGN KEY (id_pago) REFERENCES public.pagos(id_pago);
+
+
+--
+-- Name: registroscobro registroscobro_id_pago_id_orden_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registroscobro
+    ADD CONSTRAINT registroscobro_id_pago_id_orden_fkey FOREIGN KEY (id_pago, id_orden) REFERENCES public.pagos(id_pago, id_orden);
 
 
 --
@@ -2821,5 +3270,5 @@ ALTER TABLE ONLY public.vehiculos
 -- PostgreSQL database dump complete
 --
 
-\unrestrict JxQn3kwnNve0TX7XsAtXIYjwfWGdCqRnICsZCRuHHkXdnFEMw0M2xf6uNqC8QIC
+\unrestrict fjP9eH5mhA6FJtcQ8uckcqPMLSg9IE5dB7NraSb4ONP0N6WIEf7ZumDcxvamcmo
 

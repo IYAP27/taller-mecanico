@@ -128,3 +128,9 @@
   td button { min-height: 44px; }
   .pie-contenido { padding-inline: 4px; }
 }
+
+.cobro-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
+.cobro-form label { display: grid; gap: .35rem; min-width: 0; }
+.cobro-form input, .cobro-form select, .cobro-form textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+.cobro-form textarea { min-height: 5rem; }
+@media (min-width: 720px) { .cobro-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cobro-form > p, .cobro-form > button { grid-column: 1 / -1; } }

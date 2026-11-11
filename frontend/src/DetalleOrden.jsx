@@ -12,7 +12,7 @@ import EjecucionOrden from './EjecucionOrden'
 const SECCIONES = [
   ['resumen', 'Resumen'], ['recepcion', 'Recepción'], ['ubicacion', 'Ubicación'],
   ['diagnosticos', 'Diagnóstico'], ['presupuesto', 'Presupuesto'], ['ejecucion', 'Ejecución'],
-  ['servicios', 'Servicios ejecutados'], ['refacciones', 'Refacciones asignadas'], ['pagos', 'Pagos'],
+  ['servicios', 'Servicios ejecutados'], ['refacciones', 'Refacciones asignadas'], ['pagos', 'Cobros'],
 ]
 
 export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, permisos, onCerrar }) {

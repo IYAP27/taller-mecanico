@@ -30,7 +30,6 @@ from .serializers import (
     OrdenTrabajoSerializer,
     DetalleOrdenSerializer,
     RefaccionOrdenSerializer,
-    PagoSerializer,
     CompraSerializer, 
     DetalleCompraSerializer,
     CitaSerializer,
@@ -324,62 +323,8 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
         lock_execution()
         orden = self.get_object()
 
-        def sumar_detalles(queryset):
-            resultado = queryset.aggregate(
-                total=Sum(
-                    F("cantidad") * F("precio_unitario"),
-                    output_field=DecimalField(
-                        max_digits=30,
-                        decimal_places=2,
-                    ),
-                )
-            )
-            return resultado["total"] or Decimal("0.00")
-
-        total_servicios = sumar_detalles(
-            Detalleorden.objects.filter(id_orden=orden)
-        )
-
-        total_refacciones = sumar_detalles(
-            Refaccionesorden.objects.filter(id_orden=orden)
-        )
-
-        resultado_pagos = (
-            Pagos.objects
-            .filter(id_orden=orden)
-            .aggregate(total=Sum("monto"))
-        )
-        pagos_recibidos = (
-            resultado_pagos["total"] or Decimal("0.00")
-        )
-
-        bruto_servicios, bruto_refacciones = total_servicios, total_refacciones
-        ajustes_servicios = AjustesCargo.objects.filter(id_orden=orden,cargo_servicio__isnull=False).aggregate(n=Sum('importe'))['n'] or Decimal('0.00')
-        ajustes_refacciones = AjustesCargo.objects.filter(id_orden=orden,cargo_refaccion__isnull=False).aggregate(n=Sum('importe'))['n'] or Decimal('0.00')
-        total_servicios -= ajustes_servicios
-        total_refacciones -= ajustes_refacciones
-        total_orden = total_servicios + total_refacciones
-        diferencia = total_orden - pagos_recibidos
-
-        saldo_pendiente = max(diferencia, Decimal("0.00"))
-        saldo_a_favor = max(-diferencia, Decimal("0.00"))
-
-        return Response({
-            "id_orden": orden.id_orden,
-            "total_servicios": format(total_servicios, ".2f"),
-            "total_refacciones": format(total_refacciones, ".2f"),
-            "total_orden": format(total_orden, ".2f"),
-            "total_bruto": format(bruto_servicios+bruto_refacciones, ".2f"),
-            "total_servicios_bruto": format(bruto_servicios, ".2f"),
-            "total_refacciones_bruto": format(bruto_refacciones, ".2f"),
-            "ajustes_servicios": format(ajustes_servicios, ".2f"),
-            "ajustes_refacciones": format(ajustes_refacciones, ".2f"),
-            "total_ajustes": format(ajustes_servicios+ajustes_refacciones, ".2f"),
-            "saldo_favor_pendiente_resolver": saldo_a_favor > 0,
-            "pagos_recibidos": format(pagos_recibidos, ".2f"),
-            "saldo_pendiente": format(saldo_pendiente, ".2f"),
-            "saldo_a_favor": format(saldo_a_favor, ".2f"),
-        })
+        from .cobro_service import summary
+        return Response(summary(orden))
 
 class ConsultaCargosMixin:
     @transaction.atomic
@@ -434,33 +379,6 @@ class RefaccionOrdenViewSet(ConsultaCargosMixin, viewsets.ReadOnlyModelViewSet):
         .order_by("id_refaccion_orden")
     )
     serializer_class = RefaccionOrdenSerializer
-    authentication_classes = [SessionAuthentication]
-    permission_classes = [IsAuthenticated]
-
-    def get_queryset(self):
-        queryset = super().get_queryset()
-        valor = self.request.query_params.get("id_orden")
-
-        if valor is None:
-            return queryset
-
-        try:
-            id_orden = int(valor)
-        except (ValueError, TypeError):
-            raise ValidationError({
-                "id_orden": "Indica un identificador entero válido."
-            })
-
-        if not 1 <= id_orden <= 2147483647:
-            raise ValidationError({
-                "id_orden": "El identificador está fuera del rango válido."
-            })
-
-        return queryset.filter(id_orden_id=id_orden)
-
-class PagoViewSet(viewsets.ModelViewSet):
-    queryset = Pagos.objects.all().order_by("-id_pago")
-    serializer_class = PagoSerializer
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
 

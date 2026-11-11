@@ -1,5 +1,12 @@
 # Correcciones de ejecuciones y devoluciones físicas
 
+> Desde SQL `008`, [Cobros y reembolsos](COBROS_Y_REEMBOLSOS.md) permite registrar
+> pagos, anulaciones y dinero devuelto con permisos financieros independientes.
+> Las menciones a ausencia de reembolsos o pagos sin ese control en este informe
+> describen la etapa original. Los ajustes no reembolsan automáticamente; el saldo
+> actual usa cobrado neto. La cancelación con ejecuciones continúa bloqueada.
+
+
 Cambio `007`, aplicado únicamente en `.env.pruebas`. Punto de control:
 `checkpoint/antes-ajustes-20261109`, sobre `dc12d59`. La base original no se
 modificó. Se conserva `managed=False`, sin migraciones ni paquetes nuevos.

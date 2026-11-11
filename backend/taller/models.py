@@ -155,6 +155,10 @@ class Pagos(models.Model):
     class Meta:
         managed = False
         db_table = 'pagos'
+        permissions = [
+            ('anular_pagos', 'Anular registros de pago'),
+            ('reembolsar_pagos', 'Registrar dinero reembolsado'),
+        ]
 
 
 class Proveedores(models.Model):
@@ -479,3 +483,69 @@ class MovimientosInventarioAjuste(models.Model):
     class Meta:
         managed = False
         db_table = "movimientosinventarioajuste"
+
+
+class OperacionesCobro(models.Model):
+    clave_operacion = models.UUIDField(primary_key=True)
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column='id_orden')
+    tipo = models.CharField(max_length=12)
+    solicitud = models.JSONField()
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column='usuario')
+    fecha = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'operacionescobro'
+
+
+class RegistrosCobro(models.Model):
+    id_registro = models.AutoField(primary_key=True)
+    operacion = models.OneToOneField(OperacionesCobro, models.PROTECT, db_column='clave_operacion', related_name='cobro')
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column='id_orden')
+    pago = models.OneToOneField(Pagos, models.PROTECT, db_column='id_pago', related_name='registro')
+    referencia = models.CharField(max_length=200, default='')
+    observacion = models.CharField(max_length=1000, default='')
+
+    class Meta:
+        managed = False
+        db_table = 'registroscobro'
+
+
+class AnulacionesPago(models.Model):
+    id_anulacion = models.AutoField(primary_key=True)
+    operacion = models.OneToOneField(OperacionesCobro, models.PROTECT, db_column='clave_operacion', related_name='anulacion')
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column='id_orden')
+    pago = models.OneToOneField(Pagos, models.PROTECT, db_column='id_pago', related_name='anulacion')
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    motivo = models.CharField(max_length=1000)
+
+    class Meta:
+        managed = False
+        db_table = 'anulacionespago'
+
+
+class Reembolsos(models.Model):
+    id_reembolso = models.AutoField(primary_key=True)
+    operacion = models.OneToOneField(OperacionesCobro, models.PROTECT, db_column='clave_operacion', related_name='reembolso')
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column='id_orden')
+    monto = models.DecimalField(max_digits=24, decimal_places=2)
+    metodo = models.CharField(max_length=20)
+    referencia = models.CharField(max_length=200, default='')
+    motivo = models.CharField(max_length=1000)
+
+    class Meta:
+        managed = False
+        db_table = 'reembolsos'
+
+
+class AplicacionesReembolso(models.Model):
+    id_aplicacion = models.AutoField(primary_key=True)
+    reembolso = models.ForeignKey(Reembolsos, models.PROTECT, db_column='id_reembolso', related_name='aplicaciones')
+    id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column='id_orden')
+    pago = models.ForeignKey(Pagos, models.PROTECT, db_column='id_pago', related_name='reembolsos')
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = 'aplicacionesreembolso'
+        unique_together = (('reembolso', 'pago'),)

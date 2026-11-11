@@ -118,7 +118,7 @@ export default function EjecucionOrden({ orden, solicitar, permisos }) {
       <div><dt>Cargos originales</dt><dd>{moneda.format(resumen.total_bruto)}</dd></div>
       <div><dt>Ajustes acumulados</dt><dd>{moneda.format(resumen.total_ajustes)}</dd></div>
       <div><dt>Total neto de cargos</dt><dd>{moneda.format(resumen.total_orden)}</dd></div>
-      <div><dt>Pagos recibidos</dt><dd>{moneda.format(resumen.pagos_recibidos)}</dd></div>
+      <div><dt>Cobrado neto</dt><dd>{moneda.format(resumen.cobrado_neto)}</dd></div>
       <div><dt>Saldo pendiente</dt><dd>{moneda.format(resumen.saldo_pendiente)}</dd></div>
     </dl>}
     {resumen?.saldo_favor_pendiente_resolver && <p role="status" className="presupuesto-aviso">

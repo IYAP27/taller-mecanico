@@ -123,7 +123,7 @@ def main():
             self.assertEqual(self.execute(usuario=0,fecha='1900-01-01').status_code,400)
 
         def test_cotizar_autorizar_no_reserva_antes_de_ejecutar(self):
-            self.assertEqual(EjecucionesOrden.objects.count(),0)
+            self.assertEqual(EjecucionesOrden.objects.filter(id_orden__in=self.orders).count(),0)
             self.assertEqual(Refaccionesorden.objects.filter(id_orden=self.orders[0]).count(),1)
             total=self.req('get',f'/api/ordenestrabajo/{self.orders[0].pk}/resumen/').json()['total_orden']
             self.assertEqual(total,'17.00')
@@ -139,7 +139,7 @@ def main():
             repeat=self.req('post','/api/ejecuciones/',payload);self.assertEqual(repeat.status_code,200)
             self.assertTrue(repeat.json()['repetida']);self.assertEqual(repeat.json()['ejecucion'],execution)
             self.assertEqual(self.execute(self.serviceline).status_code,409)
-            self.assertEqual(EjecucionesOrden.objects.count(),1)
+            self.assertEqual(EjecucionesOrden.objects.filter(id_orden__in=self.orders).count(),1)
 
         def test_clave_validada_no_reutilizable_con_otra_peticion_o_usuario(self):
             payload=self.payload(self.serviceline);self.assertEqual(self.req('post','/api/ejecuciones/',payload).status_code,201)
@@ -156,7 +156,7 @@ def main():
             for amount in [0,-1,1.5,2147483648]:self.assertEqual(self.execute(cantidad=amount).status_code,400)
             self.assertEqual(self.execute(cantidad=4).status_code,409)
             self.assertEqual(self.execute().status_code,400)
-            self.assertEqual(EjecucionesOrden.objects.count(),0)
+            self.assertEqual(EjecucionesOrden.objects.filter(id_orden__in=self.orders).count(),0)
             self.assertEqual(Refaccionesorden.objects.filter(id_orden=self.orders[0]).count(),1)
 
         def test_compatibilidad_revalidada_desconocida_y_observacion(self):
@@ -172,7 +172,7 @@ def main():
             self.part.clasificacion='especifica';self.part.save()
             AplicacionesRefaccion.objects.create(id_refaccion=self.part,marca='Otra',modelo='Otro',anio_inicial=2000,anio_final=2100)
             self.assertEqual(self.execute(confirmar_compatibilidad=True,observacion_compatibilidad='Intento ficticio').status_code,400)
-            self.assertFalse(EjecucionesOrden.objects.exists())
+            self.assertFalse(EjecucionesOrden.objects.filter(id_orden__in=self.orders).exists())
 
         def test_fallo_tras_crear_ejecucion_revierte_cargo_stock_y_clave(self):
             from rest_framework.exceptions import ValidationError
@@ -180,7 +180,7 @@ def main():
             with patch('taller.ejecucion_service.validar_existencias',side_effect=ValidationError('Fallo ficticio al final')):
                 self.assertEqual(self.req('post','/api/ejecuciones/',payload).status_code,400)
             self.assertFalse(EjecucionesOrden.objects.filter(clave_operacion=payload['clave_operacion']).exists())
-            self.assertEqual(Refaccionesorden.objects.filter(ejecucion__isnull=False).count(),0)
+            self.assertEqual(Refaccionesorden.objects.filter(id_orden__in=self.orders,ejecucion__isnull=False).count(),0)
             self.assertEqual(self.req('post','/api/ejecuciones/',payload).status_code,201)
 
         def test_crud_antiguo_y_ejecuciones_son_solo_consulta(self):

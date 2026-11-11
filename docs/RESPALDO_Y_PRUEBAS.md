@@ -126,10 +126,18 @@ se consulta para esta exportación.
 El esquema actual incluye `001`, `002`, `003`, `004`
 ([clasificación/compatibilidad](CLASIFICACION_Y_COMPATIBILIDAD.md)), `005`
 ([diagnóstico/presupuesto/autorización](DIAGNOSTICO_PRESUPUESTO_AUTORIZACION.md)), `006`
-([ejecución autorizada](EJECUCION_AUTORIZADA.md)) y `007`
-([correcciones/devoluciones](CORRECCIONES_Y_DEVOLUCIONES.md)). No ejecutar otra vez esos
+([ejecución autorizada](EJECUCION_AUTORIZADA.md)), `007`
+([correcciones/devoluciones](CORRECCIONES_Y_DEVOLUCIONES.md)) y `008`
+([cobros/reembolsos](COBROS_Y_REEMBOLSOS.md)). No ejecutar otra vez esos
 incrementales sobre la referencia actual ya cargada. Para recuperar una base con
 datos, restaurar un respaldo en una base nueva y aplicar únicamente los cambios
 que falten, siguiendo las guardas de `.env.pruebas`; luego verificar estructura,
 registros y fotografías. El SQL de referencia es para revisión y no reemplaza un
 respaldo de datos, permisos y archivos.
+
+
+El esquema de pruebas incluye también `008` de [Cobros y reembolsos](COBROS_Y_REEMBOLSOS.md).
+El respaldo inicial no contiene las mejoras ni los cobros/ajustes posteriores.
+No se creó otro respaldo en esta etapa. Un respaldo recuperable del estado actual
+requiere dump custom nuevo y restauración de verificación en una base distinta,
+además de las fotografías privadas; nunca sobrescribir la base original o la copia activa.

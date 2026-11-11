@@ -8,6 +8,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.db import IntegrityError, transaction
 from .forms import RegistroForm
 from django.conf import settings
+from .cobros import financial_permissions
 
 
 def permisos_recepcion(usuario):
@@ -22,8 +23,10 @@ def sesion(request):
     return JsonResponse({
         "autenticado": usuario.is_authenticated,
         "usuario": usuario.get_username() if usuario.is_authenticated else None,
+        "id_usuario": usuario.pk if usuario.is_authenticated else None,
         "csrfToken": get_token(request),
         "permisos_recepcion": permisos_recepcion(usuario),
+        "permisos_cobros": financial_permissions(usuario),
     })
 
 
@@ -69,8 +72,10 @@ def iniciar_sesion(request):
     return JsonResponse({
         "autenticado": True,
         "usuario": usuario.get_username(),
+        "id_usuario": usuario.pk,
         "csrfToken": get_token(request),
         "permisos_recepcion": permisos_recepcion(usuario),
+        "permisos_cobros": financial_permissions(usuario),
     })
 
 
