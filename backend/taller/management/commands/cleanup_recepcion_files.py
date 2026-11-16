@@ -14,6 +14,14 @@ class Command(BaseCommand):
         verify_test_database()
         root = Path(settings.RECEPCIONES_OPERATIONS_ROOT)
         done = pending = 0
+        if getattr(settings, 'RECEPCIONES_JOURNAL_DATABASE', False):
+            from taller.models import OperacionesArchivosRecepcion
+            from taller.recepcion_journal_db import DatabaseJournal
+            for pk in OperacionesArchivosRecepcion.objects.values_list('pk', flat=True).iterator():
+                if compensate(DatabaseJournal(pk)):
+                    done += 1
+                else:
+                    pending += 1
         for path in sorted(root.glob("*.json")):
             if compensate(path):
                 done += 1

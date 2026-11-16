@@ -1,5 +1,5 @@
--- Generado desde database/schema.sql SHA256 c3c6f8d54a1570ebbbb50fdd47790f31300e8a25a9a954dceced35f5fa2581e1
--- Incluye cambios 001-009. NO volver a aplicarlos. Sin datos ni tablas auth_/django_.
+-- Generado desde database/schema.sql SHA256 79dc89963f03dc354c49f3e7e397611ee802591a7642ace78b192fd577594a36
+-- Incluye cambios 001-010. NO volver a aplicarlos. Sin datos ni tablas auth_/django_.
 -- Instalar solamente con bootstrap_demo, dentro de su transacción y en una base nueva.
 
 CREATE FUNCTION public.conservar_vehiculo_historial() RETURNS trigger
@@ -1415,3 +1415,11 @@ ALTER TABLE ONLY public.validacionescompatibilidad
 
 ALTER TABLE ONLY public.vehiculos
     ADD CONSTRAINT vehiculos_id_cliente_fkey FOREIGN KEY (id_cliente) REFERENCES public.clientes(id_cliente);
+
+CREATE TABLE public.operacionesarchivosrecepcion (
+    operacion uuid PRIMARY KEY,
+    entorno uuid NOT NULL,
+    bloqueo integer NOT NULL CHECK (bloqueo >= 0),
+    claves jsonb NOT NULL CHECK (jsonb_typeof(claves) = 'array' AND jsonb_array_length(claves) BETWEEN 1 AND 10),
+    creada timestamp with time zone NOT NULL DEFAULT now()
+);

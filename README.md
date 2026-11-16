@@ -354,5 +354,6 @@ perfil local separado y configuración privada fuera del repositorio.
 ## Despliegue de demo en Render
 
 Preparación de un solo servicio para React y Django, reutilizando la demo existente
-de Supabase: [guía de Render](docs/RENDER.md). Incluye variables, disco para diarios,
+de Supabase: [guía de Render Free](docs/RENDER.md). Funciona sin disco persistente;
+los diarios de recuperación de fotos viven en PostgreSQL. Incluye variables,
 auditoría de Data API y resultados; todavía no se ha publicado el servicio.

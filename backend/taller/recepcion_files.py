@@ -59,6 +59,9 @@ def prepare_photo(upload, description):
 
 
 def create_journal(operation, lock_token, keys):
+    if getattr(settings, 'RECEPCIONES_JOURNAL_DATABASE', False):
+        from .recepcion_journal_db import create
+        return create(operation, lock_token, keys)
     Path(settings.RECEPCIONES_PRIVATE_ROOT).mkdir(parents=True, exist_ok=True, mode=0o700)
     root = Path(settings.RECEPCIONES_OPERATIONS_ROOT)
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -76,15 +79,22 @@ def create_journal(operation, lock_token, keys):
 
 
 def clear_journal(path):
+    from .recepcion_journal_db import DatabaseJournal, clear
     try:
-        path.unlink(missing_ok=True)
-    except OSError:
+        if isinstance(path, DatabaseJournal):
+            clear(path)
+        else:
+            path.unlink(missing_ok=True)
+    except Exception:
         # La recuperación comprobará que los archivos sí tienen referencia y los conservará.
         logger.warning("Diario de recepción pendiente de revisar: %s", path.stem)
 
 
 def recover_journal(path):
     """Eliminar solo archivos sin referencia, sin interferir con cargas en curso."""
+    from .recepcion_journal_db import DatabaseJournal, recover
+    if isinstance(path, DatabaseJournal):
+        return recover(path)
     root = Path(settings.RECEPCIONES_OPERATIONS_ROOT).resolve()
     path = Path(path)
     if path.is_symlink() or path.resolve().parent != root:

@@ -17,10 +17,11 @@ COPY --from=frontend /frontend/dist /srv/frontend
 COPY backend/config/ ./config/
 COPY backend/taller/ ./taller/
 COPY backend/manage.py ./manage.py
+COPY database/changes/010_diario_fotos_postgresql.sql /app/database/changes/010_diario_fotos_postgresql.sql
 COPY deploy/Caddyfile.render /app/Caddyfile
 COPY deploy/start-render.py /app/start-render.py
-RUN useradd --uid 10001 --create-home taller && mkdir -p /var/data/taller private_media staticfiles && chown -R taller:taller /app /var/data/taller
-# Solo el inicializador prepara la raíz del disco montado y baja a UID 10001.
-USER root
+RUN useradd --uid 10001 --create-home taller && mkdir -p staticfiles && chown -R taller:taller /app
+ENV HOME=/home/taller
+USER taller
 EXPOSE 10000
 CMD ["python", "-B", "/app/start-render.py"]

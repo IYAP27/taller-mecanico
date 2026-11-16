@@ -83,17 +83,19 @@ y [encabezados del proxy de Caddy](https://caddyserver.com/docs/caddyfile/direct
 
 ### Orden del esquema: elegir una sola ruta
 
-La revisión actual de `database/schema.sql` contiene **46 tablas, cinco funciones,
-cuatro triggers, cero vistas y ningún registro**. Ya incorpora SQL **001 a 009**,
+La revisión actual de `database/schema.sql` contiene **47 tablas, cinco funciones,
+cuatro triggers, cero vistas y ningún registro**. Ya incorpora SQL **001 a 010**,
 incluidos clientes, recepción, ubicaciones, compatibilidad, presupuestos,
 ejecuciones, ajustes, cobros y ciclo de la orden. También contiene diez tablas
 `auth_*`/`django_*`, pero no sus registros de migraciones ni permisos.
 
 **No importar ese dump completo y después ejecutar `migrate`:** las tablas ya
 existirían sin historial. Tampoco usar `--fake` o `--fake-initial` para ocultarlo.
-**No importar el esquema actual y luego los SQL 001–009:** duplicaría columnas,
+**No importar el esquema actual y luego los SQL 001–010:** duplicaría columnas,
 tablas y restricciones. `schema_baseline.sql` y `changes/001…009` son la ruta
 histórica para actualizar instalaciones antiguas, no la instalación nueva.
+El SQL 010 incorpora el diario PostgreSQL usado por Render Free; no repetirlo
+cuando ya esté incluido en el esquema instalado. Ver su guía para la demo existente.
 
 La ruta preparada para la nueva demo es `bootstrap_demo`:
 
@@ -105,7 +107,7 @@ La ruta preparada para la nueva demo es `bootstrap_demo`:
 3. Ejecuta migraciones **reales** de Django (`auth`, `admin`, `contenttypes`,
    `sessions`) para crear tablas e historial.
 4. Importa `database/demo_schema.sql`: derivación verificable de `schema.sql`,
-   con **36 tablas de negocio**, mismas funciones, índices, constraints y
+   con **37 tablas de negocio**, mismas funciones, índices, constraints y
    triggers, conservando las FK hacia `auth_user` y sin crear tablas de Django.
 5. Crea content types/permisos de los modelos `managed=False` usando el registro
    actual y los permisos financieros explícitos que los dumps sin datos no traen.
@@ -273,7 +275,7 @@ en argumentos. Los hashes de contraseñas y registros también son sensibles.
 bucket privado, el manifiesto de claves y el volumen del diario; conservar las
 mismas claves al restaurar. No cambiar/eliminar bucket, volumen o UUID como
 atajo para corregir errores. Ensayar recuperación en otro proyecto vacío,
-restaurando el dump (sin bootstrap ni SQL 001–009), archivos y secretos de sesión
+restaurando el dump (sin bootstrap ni SQL 001–010), archivos y secretos de sesión
 según el plan de recuperación. Verificar referencias, fotos autorizadas, stock,
 saldos, conteos, entrega e identidad antes de abrir el servicio restaurado.
 

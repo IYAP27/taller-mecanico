@@ -26,6 +26,6 @@ def business_schema(source):
         raise ValueError('El esquema de negocio no puede estar vacío.')
     digest = hashlib.sha256(source.encode()).hexdigest()
     return (f'-- Generado desde database/schema.sql SHA256 {digest}\n'
-            '-- Incluye cambios 001-009. NO volver a aplicarlos. Sin datos ni tablas auth_/django_.\n'
+            '-- Incluye cambios 001-010. NO volver a aplicarlos. Sin datos ni tablas auth_/django_.\n'
             '-- Instalar solamente con bootstrap_demo, dentro de su transacción y en una base nueva.\n\n'
             + '\n\n'.join(statements) + '\n')

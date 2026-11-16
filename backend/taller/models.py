@@ -551,6 +551,18 @@ class AplicacionesReembolso(models.Model):
         unique_together = (('reembolso', 'pago'),)
 
 
+class OperacionesArchivosRecepcion(models.Model):
+    operacion = models.UUIDField(primary_key=True)
+    entorno = models.UUIDField()
+    bloqueo = models.IntegerField()
+    claves = models.JSONField()
+    creada = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'operacionesarchivosrecepcion'
+
+
 class OperacionesOrden(models.Model):
     clave_operacion = models.UUIDField(primary_key=True)
     id_orden = models.ForeignKey(Ordenestrabajo, models.PROTECT, db_column='id_orden', related_name='operaciones_ciclo')

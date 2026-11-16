@@ -3380,5 +3380,13 @@ ALTER TABLE ONLY public.vehiculos
 -- PostgreSQL database dump complete
 --
 
+CREATE TABLE public.operacionesarchivosrecepcion (
+    operacion uuid PRIMARY KEY,
+    entorno uuid NOT NULL,
+    bloqueo integer NOT NULL CHECK (bloqueo >= 0),
+    claves jsonb NOT NULL CHECK (jsonb_typeof(claves) = 'array' AND jsonb_array_length(claves) BETWEEN 1 AND 10),
+    creada timestamp with time zone NOT NULL DEFAULT now()
+);
+
 \unrestrict x3fHBoI13QClizITY2a2cfBqAyDt9dUl7MhbRgPoj4okYN1hG29Vn3clpeij894
 

@@ -52,4 +52,4 @@ class Command(BaseCommand):
             for (table,) in cursor.fetchall():
                 cursor.execute(sql.SQL('ALTER TABLE public.{} ENABLE ROW LEVEL SECURITY').format(sql.Identifier(table)))
         verify_demo_database()
-        self.stdout.write('Demo inicializada con Django y esquema 001–009. Sin usuarios ni datos del taller. No repitas los SQL de cambios.')
+        self.stdout.write('Demo inicializada con Django y esquema 001–010. Sin usuarios ni datos del taller. No repitas los SQL de cambios.')
