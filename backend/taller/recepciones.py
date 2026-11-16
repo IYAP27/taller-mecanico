@@ -183,6 +183,8 @@ class ReceptionPhotoContent(APIView):
             content = storages["recepciones"].open(key, "rb")
         except FileNotFoundError:
             return Response({"detail":"La fotografía no está disponible; informa al administrador."}, status=404)
+        except OSError:
+            return Response({"detail":"No se pudo consultar el almacenamiento de fotos. Reintenta o informa al administrador."}, status=503)
         response = FileResponse(content, content_type=photo.tipo, filename=PurePosixPath(key).name)
         response["Cache-Control"] = "private, no-store"
         response["X-Content-Type-Options"] = "nosniff"

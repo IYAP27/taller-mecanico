@@ -164,8 +164,6 @@ export default function Citas({ solicitar }) {
 
   return (
     <section>
-      <h2>Citas del taller</h2>
-
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
       {cargando && <p>Cargando citas…</p>}

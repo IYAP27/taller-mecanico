@@ -53,6 +53,8 @@ def blockers(order,kind,amounts,position,delivered):
     if delivered:reasons.append('La entrega ya está registrada; no se repite ni se reabre la orden.')
     if kind in ['terminar','cancelar'] and order.estado not in OPEN:
         reasons.append('La acción requiere una orden abierta (Pendiente o En proceso).')
+    if kind=='terminar' and order.id_mecanico_id is None:
+        reasons.append('Asigna un mecánico desde el detalle de la orden antes de terminar la reparación.')
     if kind=='cancelar':
         if amounts['total_orden']!=0:reasons.append('Hay cargos netos por resolver. Revisa correcciones y devoluciones en Ejecución; los cargos históricos requieren revisión sin inventar vínculos.')
         if amounts['cobrado_neto']!=0:reasons.append('Hay cobrado neto por resolver. Revisa pagos, anulaciones y reembolsos en Cobros.')
@@ -77,7 +79,9 @@ def snapshot(order,user):
         reasons=blockers(order,kind,amounts,position,delivered)
         if not permitted:reasons.insert(0,'Tu cuenta necesita los permisos existentes de consulta y registro de recepción.')
         actions[kind]={'disponible':not reasons,'motivos':reasons}
-    if amounts['saldo_pendiente'] or amounts['saldo_a_favor']:
+    if order.estado in OPEN and order.id_mecanico_id is None:
+        next_step='Asignar mecánico antes de ejecutar servicios, utilizar piezas o terminar la reparación. La cancelación sin reparación conserva sus condiciones.'
+    elif amounts['saldo_pendiente'] or amounts['saldo_a_favor']:
         next_step='Revisar Cobros para resolver el saldo; '+('la entrega sigue registrada.' if delivered else 'puedes terminar la reparación con saldo, pero la entrega exige saldo pendiente y saldo a favor en cero.')
     elif delivered:next_step='Entrega registrada. Consulta su historial; no se requiere otra salida física.'
     elif order.estado in CLOSED:next_step='Registrar entrega. Si el vehículo está dentro, su salida física se registrará al confirmar.'

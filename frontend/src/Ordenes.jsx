@@ -24,7 +24,7 @@ function formularioInicial() {
   }
 }
 
-export default function Ordenes({ solicitar, sesion, ordenInicial }) {
+export default function Ordenes({ solicitar, sesion, ordenInicial, vehiculoInicial, vistaInicial, recibirInicial, onQuitarFiltro }) {
   const [ordenes, setOrdenes] = useState([])
   const [vehiculos, setVehiculos] = useState([])
   const [mecanicos, setMecanicos] = useState([])
@@ -35,16 +35,19 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [revision, setRevision] = useState(0)
-  const [mostrarRecepcion, setMostrarRecepcion] = useState(false)
-  const [detalle, setDetalle] = useState(ordenInicial ? { orden: ordenInicial, inicial: 'ubicacion' } : null)
+  const [mostrarRecepcion, setMostrarRecepcion] = useState(Boolean(recibirInicial && sesion?.permisos_recepcion?.crear))
+  const [detalle, setDetalle] = useState(ordenInicial ? { orden: ordenInicial, inicial: ordenInicial.seccion || 'ubicacion' } : null)
   const permisos = sesion?.permisos_recepcion || { crear: false, consultar: false }
   const vinculada = idEdicion !== null && Boolean(ordenes.find((orden) => orden.id_orden === idEdicion)?.recepcion_id)
 
   useEffect(() => {
     let activo = true
+    const params = new URLSearchParams()
+    if (vehiculoInicial) params.set('id_vehiculo', vehiculoInicial.id_vehiculo)
+    if (vistaInicial) params.set('vista', vistaInicial)
 
     Promise.all([
-      solicitar('/api/ordenestrabajo/'),
+      solicitar(`/api/ordenestrabajo/${params.size ? `?${params}` : ''}`),
       solicitar('/api/vehiculos/'),
       solicitar('/api/mecanicos/'),
     ])
@@ -64,7 +67,7 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
     return () => {
       activo = false
     }
-  }, [solicitar, revision])
+  }, [solicitar, revision, vehiculoInicial, vistaInicial])
 
   function cambiar(evento) {
     const { name, value } = evento.target
@@ -184,20 +187,28 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
 
   return (
     <section>
-      <h2>Órdenes de trabajo</h2>
-
+      {vistaInicial && <div className="filtro-vehiculo">
+        <h2>{vistaInicial === 'en_curso' ? 'Órdenes en curso' : 'Vehículos listos para entregar'}</h2>
+        <p>{vistaInicial === 'en_curso' ? 'Pendientes o en proceso de reparación.' : 'Sin entrega registrada y con saldos y ubicación aptos para entregar. La API revalida al confirmar la entrega.'}</p>
+        <button type="button" onClick={onQuitarFiltro}>Ver todas las órdenes</button>
+      </div>}
+      {vehiculoInicial && <div className="filtro-vehiculo">
+        <h2>Órdenes de {vehiculoInicial.placas}</h2><p>{vehiculoInicial.vehiculo}</p>
+        <button type="button" onClick={onQuitarFiltro}>Ver todas las órdenes</button>
+      </div>}
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
       {detalle && <DetalleOrden key={`${detalle.orden.id_orden}-${detalle.inicial}`} orden={detalle.orden}
-        inicial={detalle.inicial} solicitar={solicitar} permisos={permisos} onActualizar={recargar} onCerrar={() => setDetalle(null)} />}
+        inicial={detalle.inicial} solicitar={solicitar} permisos={permisos} permisosCobros={sesion?.permisos_cobros} onActualizar={recargar} onCerrar={() => setDetalle(null)} />}
 
       <p>
-        <button type="button" disabled={ocupado || cargando || faltanCatalogos || !permisos.crear || mostrarRecepcion}
+        <button type="button" className="boton-primario" disabled={ocupado || cargando || !permisos.crear || mostrarRecepcion}
           onClick={() => setMostrarRecepcion(true)}>Recibir vehículo</button>
       </p>
       {!permisos.crear && <p>Para registrar recepciones, tu cuenta necesita los permisos del grupo Recepción.</p>}
       {mostrarRecepcion && (
         <RecibirVehiculo vehiculos={vehiculos} solicitar={solicitar}
+          onVehiculoCreado={(nuevo) => setVehiculos((actual) => [...actual.filter((v) => v.id_vehiculo !== nuevo.id_vehiculo), nuevo])}
           onCerrar={() => setMostrarRecepcion(false)}
           onGuardada={(recepcion) => {
             setMostrarRecepcion(false)
@@ -216,7 +227,7 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
         </p>
       )}
 
-      <form onSubmit={guardar}>
+      <form onSubmit={guardar} hidden={mostrarRecepcion || (Boolean(vistaInicial) && idEdicion === null)}>
         <fieldset disabled={ocupado || cargando || faltanCatalogos}>
           <legend>
             {idEdicion === null ? 'Nueva orden' : `Editar orden #${idEdicion}`}
@@ -331,7 +342,7 @@ export default function Ordenes({ solicitar, sesion, ordenInicial }) {
       </form>
 
       {!cargando && !error && ordenes.length === 0 && (
-        <p>No hay órdenes registradas.</p>
+        <p>{vistaInicial || vehiculoInicial ? 'No hay órdenes con este filtro.' : 'No hay órdenes registradas.'}</p>
       )}
 
       {ordenes.length > 0 && (

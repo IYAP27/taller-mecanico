@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import CicloOrden from './CicloOrden'
+import AccesosRevisionOrden from './AccesosRevisionOrden'
+import { accionPrincipalOrden } from './accionPrincipalOrden'
 
 const moneda = new Intl.NumberFormat('es-MX', {
   style: 'currency',
   currency: 'MXN',
 })
 
-export default function ResumenOrden({ orden, solicitar, permisos, onCerrar, onIrA, onCambioOrden }) {
+export default function ResumenOrden({ orden, solicitar, permisos, onCerrar, onIrA, onCambioOrden, revisionOrden, permisosCobros }) {
   const [resumen, setResumen] = useState(null)
   const [ciclo, setCiclo] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -30,7 +32,7 @@ export default function ResumenOrden({ orden, solicitar, permisos, onCerrar, onI
     return () => {
       activo = false
     }
-  }, [solicitar, orden.id_orden, revision, permisos?.consultar])
+  }, [solicitar, orden.id_orden, revision, permisos?.consultar, revisionOrden])
 
   function actualizar() {
     setError('')
@@ -43,6 +45,8 @@ export default function ResumenOrden({ orden, solicitar, permisos, onCerrar, onI
     setCiclo(datos); setResumen(datos.resumen)
     onCambioOrden?.()
   }
+
+  const accion = resumen ? accionPrincipalOrden({ orden, resumen, ciclo, permisos, permisosCobros }) : null
 
   const conceptos = resumen
     ? [
@@ -107,7 +111,8 @@ export default function ResumenOrden({ orden, solicitar, permisos, onCerrar, onI
         )}
       </div>
 
-      {!cargando && !error && ciclo && <CicloOrden datos={ciclo} solicitar={solicitar} onActualizado={actualizarCiclo} onIrA={onIrA} />}
+      {!cargando && !error && resumen && <AccesosRevisionOrden permisos={permisos} permisosCobros={permisosCobros} onIrA={onIrA} destacarCobros={accion === 'cobros'} />}
+      {!cargando && !error && ciclo && <CicloOrden datos={ciclo} solicitar={solicitar} onActualizado={actualizarCiclo} accionPrincipal={accion} />}
       {!permisos?.consultar && <p>Para consultar y operar cierre, cancelación o entrega se requieren los permisos existentes de recepción.</p>}
       {resumen?.saldo_favor_pendiente_resolver && !error && <p role="status" className="presupuesto-aviso">
         Saldo a favor pendiente de resolver desde Cobros con permiso financiero. La reducción del cargo no registra automáticamente un reembolso.

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import Clientes from './Clientes'
 
 const VACIO = {
   id_cliente: '',
@@ -16,7 +17,9 @@ const CAMPOS = [
   { nombre: 'motorizacion', etiqueta: 'Motorización (opcional)', maximo: 100 },
 ]
 
-export default function Vehiculos({ solicitar }) {
+export default function Vehiculos({ solicitar, soloAlta = false, onGuardado, onCancelar }) {
+  const selectorCliente = useRef(null)
+  const [mostrarCliente, setMostrarCliente] = useState(false)
   const [vehiculos, setVehiculos] = useState([])
   const [clientes, setClientes] = useState([])
   const [datos, setDatos] = useState({ ...VACIO })
@@ -31,7 +34,7 @@ export default function Vehiculos({ solicitar }) {
     let activo = true
 
     Promise.all([
-      solicitar('/api/vehiculos/'),
+      soloAlta ? Promise.resolve([]) : solicitar('/api/vehiculos/'),
       solicitar('/api/clientes/'),
     ])
       .then(([listaVehiculos, listaClientes]) => {
@@ -50,7 +53,7 @@ export default function Vehiculos({ solicitar }) {
     return () => {
       activo = false
     }
-  }, [solicitar, revision])
+  }, [solicitar, revision, soloAlta])
 
   function limpiar() {
     setId(null)
@@ -87,7 +90,7 @@ export default function Vehiculos({ solicitar }) {
     try {
       const sesion = await solicitar('/api/auth/sesion/')
 
-      await solicitar(
+      const guardado = await solicitar(
         id === null ? '/api/vehiculos/' : `/api/vehiculos/${id}/`,
         {
           method: id === null ? 'POST' : 'PUT',
@@ -106,10 +109,10 @@ export default function Vehiculos({ solicitar }) {
         }
       )
 
+      if (soloAlta) onGuardado?.(guardado)
       setMensaje(id === null ? 'Vehículo registrado.' : 'Vehículo actualizado.')
       limpiar()
-      setCargando(true)
-      setRevision((valor) => valor + 1)
+      if (!soloAlta) { setCargando(true); setRevision((valor) => valor + 1) }
     } catch (error) {
       setError(error.message)
     } finally {
@@ -147,7 +150,12 @@ export default function Vehiculos({ solicitar }) {
 
   return (
     <section>
-      <h2>Vehículos</h2>
+      <div hidden={mostrarCliente}>
+      {soloAlta && <h2>Registrar vehículo</h2>}
+      {soloAlta && <p>Al guardar volverás a recepción con este vehículo seleccionado y sin perder la captura ni las fotografías. Si registras un cliente y luego cancelas el vehículo, el cliente permanece guardado.</p>}
+      <div className="acciones-formulario"><button type="button" disabled={ocupado || cargando} onClick={() => setMostrarCliente(true)}>Registrar cliente</button>
+        {soloAlta && <button type="button" disabled={ocupado} onClick={onCancelar}>Volver a recepción sin guardar vehículo</button>}
+      </div>
 
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
@@ -166,6 +174,7 @@ export default function Vehiculos({ solicitar }) {
             <label htmlFor="vehiculo-cliente">Cliente</label>
             <br />
             <select
+              ref={selectorCliente}
               id="vehiculo-cliente"
               name="id_cliente"
               value={datos.id_cliente}
@@ -226,7 +235,7 @@ export default function Vehiculos({ solicitar }) {
         </fieldset>
       </form>
 
-      {cargando ? (
+      {!soloAlta && (cargando ? (
         <p>Cargando vehículos…</p>
       ) : vehiculos.length === 0 ? (
         <p>No hay vehículos registrados.</p>
@@ -266,7 +275,16 @@ export default function Vehiculos({ solicitar }) {
             ))}
           </tbody>
         </table>
-      )}
+      ))}
+      </div>
+      {mostrarCliente && <div className="alta-contextual"><Clientes solicitar={solicitar} soloAlta
+        onCancelar={() => { setMostrarCliente(false); requestAnimationFrame(() => selectorCliente.current?.focus()) }}
+        onGuardado={(cliente) => {
+          setClientes((actual) => [...actual.filter((c) => c.id_cliente !== cliente.id_cliente), cliente])
+          setDatos((actual) => ({ ...actual, id_cliente: String(cliente.id_cliente) }))
+          setError(''); setMostrarCliente(false); requestAnimationFrame(() => selectorCliente.current?.focus())
+          setMensaje('Cliente registrado y seleccionado. Continúa con los datos del vehículo.')
+        }} /></div>}
     </section>
   )
 }

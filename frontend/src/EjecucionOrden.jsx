@@ -8,7 +8,7 @@ const CONDICIONES = { apta: 'Apta para reutilizar', danada: 'Dañada', no_reutil
 const ajusteVacio = { cantidad: '1', motivo: '', condicion: '', confirmar_no_utilizada: false }
 const vacio = { cantidad: '1', confirmar_compatibilidad: false, observacion_compatibilidad: '' }
 
-export default function EjecucionOrden({ orden, solicitar, permisos }) {
+export default function EjecucionOrden({ orden, solicitar, permisos, revisionOrden }) {
   const [datos, setDatos] = useState(null)
   const [resumen, setResumen] = useState(null)
   const [seleccion, setSeleccion] = useState(null)
@@ -39,7 +39,7 @@ export default function EjecucionOrden({ orden, solicitar, permisos }) {
       setPendiente(leerOperacion(window.localStorage, orden.id_orden, data.usuario_actual))
     }).catch((err) => { if (activo) setError(err.message) }).finally(() => { if (activo) setCargando(false) })
     return () => { activo = false }
-  }, [orden.id_orden, solicitar, revision])
+  }, [orden.id_orden, solicitar, revision, revisionOrden])
 
   function actualizar() { setError(''); setSeleccion(null); setAjusteSeleccionado(null); setCargando(true); setRevision((n) => n + 1) }
   function elegir(budget, line) {
@@ -109,6 +109,7 @@ export default function EjecucionOrden({ orden, solicitar, permisos }) {
   const compatible = seleccion?.compatibilidad_actual
   return <section aria-label={`Ejecución de la orden ${orden.id_orden}`}>
     <h3>Ejecución desde lo autorizado</h3>
+    {datos && !datos.mecanico_asignado && ['Pendiente', 'En proceso'].includes(datos.estado_orden) && <p role="status" className="presupuesto-aviso">Asigna un mecánico en la cabecera de esta orden para registrar servicios realizados o piezas utilizadas.</p>}
     {datos && ['Terminada', 'Cancelada'].includes(datos.estado_orden) && <p>Orden cerrada: las cantidades sin ejecutar quedan de consulta. Revisa los motivos del cierre en Resumen; no se reabren ni se registran nuevas ejecuciones o ajustes.</p>}
     <p>Registrar un servicio realizado genera su cargo. Registrar una pieza utilizada genera su cargo y consume existencias.
       La cotización y la autorización por sí solas siguen sin reservar ni consumir stock.</p>

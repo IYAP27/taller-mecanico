@@ -4,7 +4,7 @@ const nombres = { terminar: 'Terminar reparación', cancelar: 'Cancelar orden', 
 const vacio = { observacion: '', motivo: '', recibe_nombre: '', confirmar_pendientes: false }
 const fecha = (value) => new Date(value).toLocaleString('es-MX')
 
-export default function CicloOrden({ datos, solicitar, onActualizado, onIrA }) {
+export default function CicloOrden({ datos, solicitar, onActualizado, accionPrincipal }) {
   const [tipo, setTipo] = useState(null)
   const [form, setForm] = useState(vacio)
   const [partidas, setPartidas] = useState({})
@@ -73,24 +73,29 @@ export default function CicloOrden({ datos, solicitar, onActualizado, onIrA }) {
           datos.ubicacion.situacion === 'fuera' ? 'Registrará la entrega conservando la salida física anterior, sin duplicarla.' : 'Registrará la entrega histórica sin inventar un ingreso o una salida física previa.'
     if (window.confirm(`${effect}\n\nEl servidor revalidará estado, saldos y pendientes. ¿Confirmar?`)) enviar(payload)
   }
+  const entrega = datos.historial.find((evento) => evento.tipo === 'entregar')
+  const entregada = Boolean(entrega) || datos.entregada
   const disabled = ocupado || Boolean(pendiente) || bloqueoLocal
   const cambiar = (e) => setForm((v) => ({ ...v, [e.target.name]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
   return <section aria-label="Cierre, cancelación y entrega">
     <h4>Reparación y entrega</h4>
-    <p>Estado de reparación: <strong>{datos.estado_orden}</strong>. Entrega: <strong>{datos.entregada ? 'Registrada' : 'Sin registrar'}</strong>.</p>
+    <p>Estado de reparación: <strong>{datos.estado_orden}</strong>.{!entregada && ' Entrega: sin registrar.'}</p>
+    {entregada && <p role="status" className="presupuesto-aviso"><strong>Entrega registrada</strong>
+      {' · '}{entrega?.fecha ? fecha(entrega.fecha) : 'Fecha no registrada'}
+      {' · Recibió: '}{entrega?.recibe_nombre || 'Nombre no registrado'}
+    </p>}
     {datos.avisos.map((warning) => <p key={warning} className="presupuesto-aviso">{warning}</p>)}
     <p>Ubicación: {datos.ubicacion.situacion === 'en_taller' ? `Dentro del taller · ${datos.ubicacion.area || 'Sin área asignada'}` :
       datos.ubicacion.situacion === 'fuera' ? 'Salida física ya registrada' : datos.ubicacion.situacion === 'otra_orden' ? 'Vehículo presente en otra orden' : 'Sin presencia física verificable en esta orden'}.</p>
-    <p className="presupuesto-aviso"><strong>Siguiente paso:</strong> {datos.siguiente_paso}</p>
-    <div className="orden-secciones"><button type="button" onClick={() => onIrA('ejecucion')}>Revisar Ejecución</button><button type="button" onClick={() => onIrA('pagos')}>Revisar Cobros</button><button type="button" onClick={() => onIrA('ubicacion')}>Revisar Ubicación</button></div>
-    {error && <p role="alert">{error}</p>}{mensaje && <p role="status">{mensaje}</p>}
+    {!entregada && <p className="presupuesto-aviso"><strong>Siguiente paso:</strong> {datos.siguiente_paso}</p>}
+    {error && <p role="alert">{error}</p>}{mensaje && !entregada && <p role="status">{mensaje}</p>}
     {pendiente && <article className="presupuesto-aviso"><p>Operación pendiente: {nombres[pendiente.tipo]}. Clave: {pendiente.clave_operacion}. Conserva la solicitud hasta resolverla.</p>
       <button type="button" disabled={ocupado || bloqueoLocal} onClick={() => enviar(pendiente)}>Reintentar la misma operación</button></article>}
-    <div className="ciclo-acciones">{Object.entries(nombres).map(([key, label]) => <article key={key}>
-      <button type="button" disabled={disabled || !datos.acciones[key].disponible} onClick={() => { setTipo(key); setForm(vacio); setPartidas({}); setError(''); setMensaje('') }}>{label}</button>
+    {!entregada && <div className="ciclo-acciones">{Object.entries(nombres).map(([key, label]) => <article key={key}>
+      <button type="button" className={accionPrincipal === key ? 'boton-primario' : undefined} disabled={disabled || !datos.acciones[key].disponible} onClick={() => { setTipo(key); setForm(vacio); setPartidas({}); setError(''); setMensaje('') }}>{label}</button>
       {datos.acciones[key].motivos.map((reason) => <p key={reason}>{reason}</p>)}
-    </article>)}</div>
-    {tipo && datos.acciones[tipo].disponible && <form onSubmit={guardar}><fieldset className="cobro-form" disabled={disabled}><legend>{nombres[tipo]}</legend>
+    </article>)}</div>}
+    {!entregada && tipo && datos.acciones[tipo].disponible && <form onSubmit={guardar}><fieldset className="cobro-form" disabled={disabled}><legend>{nombres[tipo]}</legend>
       {tipo === 'terminar' && <><p>Terminar reparación conserva la ubicación y puede dejar saldo para cobrar después. No registra entrega.</p>
         {datos.pendientes_autorizados.map((p) => <article className="ciclo-pendiente" key={p.id_partida}>
           <label><input type="checkbox" required checked={Boolean(partidas[p.id_partida]?.confirmada)} onChange={(e) => setPartidas((v) => ({ ...v, [p.id_partida]: { ...v[p.id_partida], confirmada: e.target.checked } }))} />

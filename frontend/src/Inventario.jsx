@@ -42,8 +42,6 @@ export default function Inventario({ solicitar }) {
   return (
     <section>
       <header>
-        <h2>Inventario de refacciones</h2>
-
         <button
           type="button"
           onClick={actualizar}

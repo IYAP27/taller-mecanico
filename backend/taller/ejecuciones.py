@@ -50,12 +50,12 @@ def execution_snapshot(order_id, user):
                 'cantidad_autorizada':line.cantidad if authorized else None,
                 'cantidad_cotizada':line.cantidad,'ejecutada':done,'revertida':reverted,'ejecutada_neta':done-reverted,'pendiente':remaining,
                 'precio_unitario':format(line.precio_unitario,'.2f'),
-                'ejecutable':current and order.estado in ['Pendiente','En proceso'] and remaining>0,
+                'ejecutable':current and order.estado in ['Pendiente','En proceso'] and order.id_mecanico_id is not None and remaining>0,
                 'compatibilidad_actual':evaluar(line.refaccion,order.id_vehiculo) if line.refaccion_id else None,
                 'disponible_actual':availability([line.refaccion_id])[line.refaccion_id] if line.refaccion_id else None})
         groups.append({'id_presupuesto':budget.pk,'version':budget.version,'estado':budget.estado,
                        'autorizada':hasattr(budget,'decision') and budget.decision.decision=='Autorizado', 'partidas':lines})
-    return {'id_orden':order.pk,'estado_orden':order.estado,'usuario_actual':user.pk,'versiones':groups,
+    return {'id_orden':order.pk,'estado_orden':order.estado,'mecanico_asignado':order.id_mecanico_id is not None,'usuario_actual':user.pk,'versiones':groups,
         'ejecuciones':[{**read_execution(e),**adjustment_totals(e),
             'ajustes':[read_adjustment(a) for a in e.ajustes.all()]} for e in EjecucionesOrden.objects.filter(id_orden=order)
                        .select_related('partida__presupuesto','cargo_servicio','cargo_refaccion')],

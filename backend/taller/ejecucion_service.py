@@ -45,6 +45,8 @@ def execute(values, actor):
     order = get_object_or_404(Ordenestrabajo.objects.select_for_update().select_related('id_vehiculo'),pk=values['id_orden'])
     if order.estado not in ['Pendiente','En proceso']:
         raise BudgetConflict('No se pueden registrar ejecuciones en una orden terminada o cancelada.')
+    if order.id_mecanico_id is None:
+        raise BudgetConflict('Asigna un mecánico desde el detalle de la orden antes de registrar servicios realizados o piezas utilizadas.')
     line = get_object_or_404(PartidasPresupuesto.objects.select_related('presupuesto','refaccion'),pk=values['id_partida'])
     if line.presupuesto.id_orden_id != order.pk:
         raise ValidationError({'id_partida':'La partida no pertenece a esta orden.'})

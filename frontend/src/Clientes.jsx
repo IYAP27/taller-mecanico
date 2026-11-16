@@ -9,11 +9,11 @@ const VACIO = {
   ...Object.fromEntries(OPCIONALES.map((campo) => [campo, ''])),
 }
 
-export default function Clientes({ solicitar }) {
+export default function Clientes({ solicitar, soloAlta = false, onGuardado, onCancelar }) {
   const [clientes, setClientes] = useState([])
   const [datos, setDatos] = useState({ ...VACIO })
   const [id, setId] = useState(null)
-  const [carga, setCarga] = useState({ estado: 'cargando', error: '' })
+  const [carga, setCarga] = useState({ estado: soloAlta ? 'correcta' : 'cargando', error: '' })
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
@@ -21,6 +21,7 @@ export default function Clientes({ solicitar }) {
   const cargando = carga.estado === 'cargando'
 
   useEffect(() => {
+    if (soloAlta) return
     let activo = true
 
     solicitar('/api/clientes/')
@@ -39,7 +40,7 @@ export default function Clientes({ solicitar }) {
     return () => {
       activo = false
     }
-  }, [solicitar, revision])
+  }, [solicitar, revision, soloAlta])
 
   function limpiar() {
     setId(null)
@@ -82,7 +83,7 @@ export default function Clientes({ solicitar }) {
     try {
       const sesion = await solicitar('/api/auth/sesion/')
 
-      await solicitar(
+      const guardado = await solicitar(
         id === null ? '/api/clientes/' : `/api/clientes/${id}/`,
         {
           method: id === null ? 'POST' : 'PUT',
@@ -98,9 +99,10 @@ export default function Clientes({ solicitar }) {
         }
       )
 
+      if (soloAlta) onGuardado?.(guardado)
       setMensaje(id === null ? 'Cliente registrado.' : 'Cliente actualizado.')
       limpiar()
-      recargar()
+      if (!soloAlta) recargar()
     } catch (error) {
       setError(error.message)
     } finally {
@@ -138,7 +140,8 @@ export default function Clientes({ solicitar }) {
 
   return (
     <section>
-      <h2>Clientes</h2>
+      {soloAlta && <h2>Registrar cliente</h2>}
+      {soloAlta && <p>Al guardar volverás al vehículo con este cliente seleccionado. Lo capturado en los formularios anteriores se conserva.</p>}
 
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
@@ -244,6 +247,7 @@ export default function Clientes({ solicitar }) {
               {ocupado ? 'Procesando…' : id === null ? 'Registrar' : 'Guardar cambios'}
             </button>
 
+            {soloAlta && <button type="button" onClick={onCancelar}>Volver al vehículo sin guardar cliente</button>}
             {id !== null && (
               <button type="button" onClick={limpiar}>
                 Cancelar edición
@@ -253,15 +257,18 @@ export default function Clientes({ solicitar }) {
         </fieldset>
       </form>
 
-      <ListaClientes
-        estado={carga.estado}
-        error={carga.error}
-        clientes={clientes}
-        ocupado={ocupado}
-        onReintentar={recargar}
-        onEditar={editar}
-        onEliminar={eliminar}
-      />
+      {!soloAlta && <>
+        <h2>Clientes registrados</h2>
+        <ListaClientes
+          estado={carga.estado}
+          error={carga.error}
+          clientes={clientes}
+          ocupado={ocupado}
+          onReintentar={recargar}
+          onEditar={editar}
+          onEliminar={eliminar}
+        />
+      </>}
     </section>
   )
 }

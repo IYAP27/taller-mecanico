@@ -32,6 +32,7 @@ def main():
     from taller.ejecucion_service import lock_execution
     from taller.ciclo_service import lock_cycle
     from taller.presupuesto_service import availability
+    from taller.models import Mecanicos
     logging.disable(logging.CRITICAL)
 
     def signature():
@@ -50,7 +51,8 @@ def main():
         actor.user_permissions.add(*Permission.objects.filter(content_type__app_label='taller',content_type__model='pagos',codename__in=['view_pagos','add_pagos','anular_pagos','reembolsar_pagos']))
         customer=Clientes.objects.create(nombre='Cliente Ficticio Ciclo',telefono='5550000000')
         car=Vehiculos.objects.create(id_cliente=customer,placas='L'+nonce,marca='Marca Ficticia',modelo='Demo',anio=2020)
-        orders=[Ordenestrabajo.objects.create(id_vehiculo=car,fecha=timezone.localdate(),estado='Pendiente',motivo='Prueba ficticia ciclo') for _ in range(2)]
+        mechanic=Mecanicos.objects.create(nombre='Mecánico Ficticio Regresión',telefono='5550000001',especialidad='Pruebas')
+        orders=[Ordenestrabajo.objects.create(id_vehiculo=car,id_mecanico=mechanic,fecha=timezone.localdate(),estado='Pendiente',motivo='Prueba ficticia ciclo') for _ in range(2)]
         category=Categoriasrefacciones.objects.create(nombre='Ciclo ficticio '+nonce)
         part=Refacciones.objects.create(id_categoria=category,nombre='Refacción ficticia ciclo',codigo='L-'+nonce,precio_venta='10.00',stock_minimo=0,clasificacion='universal')
         service=Servicios.objects.create(descripcion='Servicio Ficticio Ciclo',costo_base='25.00')
@@ -279,6 +281,7 @@ def main():
                 UbicacionesVehiculo.objects.filter(id_orden__in=orders).delete();MovimientosVehiculo.objects.filter(id_orden__in=orders).delete()
                 actor,customer,car,orders,category,part,service,provider,purchase,entry,area=items
                 for order in orders:order.delete()
+                Mecanicos.objects.filter(pk=orders[0].id_mecanico_id).delete()
                 entry.delete();purchase.delete();provider.delete();part.delete();category.delete();service.delete();area.delete();car.delete();customer.delete();actor.delete()
     class RaceTests(unittest.TestCase):
         def race(self,actor,ops):

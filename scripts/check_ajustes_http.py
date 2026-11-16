@@ -46,6 +46,7 @@ def main():
         Presupuestos,PartidasPresupuesto,DecisionesPresupuesto,EventosPresupuesto,Servicios,
         Diagnosticos,Recepciones,UbicacionesVehiculo,MovimientosVehiculo,EjecucionesOrden,Detalleorden,Pagos,AjustesEjecucion,AjustesCargo,MovimientosInventarioAjuste)
     from taller.ejecucion_service import lock_execution
+    from taller.models import Mecanicos
     logging.disable(logging.CRITICAL)
     def guard():
         verify_destination(connection)
@@ -53,7 +54,7 @@ def main():
     def snapshot():
         verify_destination(connection)
         result={}
-        for name in ["clientes","vehiculos","ordenestrabajo","recepciones","fotosrecepcion","areastaller","ubicacionesvehiculo","movimientosvehiculo","auth_user","auth_user_groups","django_session","pagos","refaccionesorden","detallecompra","refacciones","categoriasrefacciones","aplicacionesrefaccion","validacionescompatibilidad","compras","proveedores","servicios","detalleorden","diagnosticos","presupuestos","partidaspresupuesto","decisionespresupuesto","eventospresupuesto","ejecucionesorden","ajustesejecucion","ajustescargo","movimientosinventarioajuste"]:
+        for name in ["mecanicos","clientes","vehiculos","ordenestrabajo","recepciones","fotosrecepcion","areastaller","ubicacionesvehiculo","movimientosvehiculo","auth_user","auth_user_groups","django_session","pagos","refaccionesorden","detallecompra","refacciones","categoriasrefacciones","aplicacionesrefaccion","validacionescompatibilidad","compras","proveedores","servicios","detalleorden","diagnosticos","presupuestos","partidaspresupuesto","decisionespresupuesto","eventospresupuesto","ejecucionesorden","ajustesejecucion","ajustescargo","movimientosinventarioajuste"]:
             with connection.cursor() as c:
                 c.execute(sql.SQL("SELECT count(*),md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text,'[]')) FROM {} t").format(sql.Identifier(name)))
                 result[name]=c.fetchone()
@@ -73,6 +74,7 @@ def main():
         with response:
             raw=response.read()
             return response.status,json.loads(raw) if raw else None
+    mechanic=None
     user=customer=car=category=part=service=provider=purchase=entry=None
     orders=[];statuses={}
     nonce=uuid.uuid4().hex[:8];password=secrets.token_urlsafe(40)
@@ -93,6 +95,8 @@ def main():
         csrf=data["csrfToken"];session_key=next(cookie.value for cookie in jar if cookie.name==settings.SESSION_COOKIE_NAME)
         code,data=request("POST","/api/recepciones/",{"id_vehiculo":car.pk,"entregado_por":"Persona Ficticia","motivo":"Prueba ficticia HTTP","kilometraje":0,"combustible":"1/2"})
         assert code==201;order_id=data["id_orden"];orders.append(order_id)
+        guard();mechanic=Mecanicos.objects.create(nombre='Mecánico Ficticio HTTP',telefono='5550000001',especialidad='Pruebas')
+        code,_=request('POST',f'/api/ordenestrabajo/{order_id}/asignar-mecanico/',{'id_mecanico':mechanic.pk});assert code==200
         code,location=request("GET",f"/api/ordenestrabajo/{order_id}/ubicacion/");assert code==200
         code,budget=request("POST","/api/presupuestos/",{"id_orden":order_id,"partidas":[{"tipo":"servicio","id_servicio":service.pk,"cantidad":2},{"tipo":"refaccion","id_refaccion":part.pk,"cantidad":3}]});assert code==201
         code,budget=request("POST",f"/api/presupuestos/{budget['id_presupuesto']}/emitir/",{"revision":budget["revision"]});assert code==200
@@ -175,6 +179,7 @@ def main():
             if car:car.delete()
             if customer:customer.delete()
             if session_key:Session.objects.filter(session_key=session_key).delete()
+            if mechanic:mechanic.delete()
             if user:user.delete()
     preserved=snapshot()==before;assert preserved
     print(json.dumps({"test_database_verified":True,"backend_uses_settings_test":True,"vite_proxy":True,"authenticated_csrf":True,"checks":statuses,"existing_records_preserved":preserved,"fictitious_records_removed":True},ensure_ascii=False))

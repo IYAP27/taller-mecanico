@@ -1,0 +1,10 @@
+"""Un único servicio Render detrás de su terminación HTTPS."""
+import os
+
+if not os.environ.get('DEMO_DOMAIN') and os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
+    os.environ['DEMO_DOMAIN'] = os.environ['RENDER_EXTERNAL_HOSTNAME']
+
+from .settings_demo import *  # noqa: F403,F401,E402
+
+# Caddy reconstruye X-Forwarded-Proto; Gunicorn solo escucha en loopback.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

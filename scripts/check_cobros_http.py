@@ -49,6 +49,7 @@ def main():
     from taller.models import OperacionesCobro,RegistrosCobro,AnulacionesPago,Reembolsos,AplicacionesReembolso
     from taller.models import OperacionesOrden
     from taller.ejecucion_service import lock_execution
+    from taller.models import Mecanicos
     logging.disable(logging.CRITICAL)
     def guard():
         verify_destination(connection)
@@ -56,7 +57,7 @@ def main():
     def snapshot():
         verify_destination(connection)
         result={}
-        for name in ["clientes","vehiculos","ordenestrabajo","recepciones","fotosrecepcion","areastaller","ubicacionesvehiculo","movimientosvehiculo","auth_user","auth_user_groups","django_session","pagos","refaccionesorden","detallecompra","refacciones","categoriasrefacciones","aplicacionesrefaccion","validacionescompatibilidad","compras","proveedores","servicios","detalleorden","diagnosticos","presupuestos","partidaspresupuesto","decisionespresupuesto","eventospresupuesto","ejecucionesorden","ajustesejecucion","ajustescargo","movimientosinventarioajuste","operacionescobro","registroscobro","anulacionespago","reembolsos","aplicacionesreembolso","auth_user_user_permissions"]:
+        for name in ["mecanicos","clientes","vehiculos","ordenestrabajo","recepciones","fotosrecepcion","areastaller","ubicacionesvehiculo","movimientosvehiculo","auth_user","auth_user_groups","django_session","pagos","refaccionesorden","detallecompra","refacciones","categoriasrefacciones","aplicacionesrefaccion","validacionescompatibilidad","compras","proveedores","servicios","detalleorden","diagnosticos","presupuestos","partidaspresupuesto","decisionespresupuesto","eventospresupuesto","ejecucionesorden","ajustesejecucion","ajustescargo","movimientosinventarioajuste","operacionescobro","registroscobro","anulacionespago","reembolsos","aplicacionesreembolso","auth_user_user_permissions"]:
             with connection.cursor() as c:
                 c.execute(sql.SQL("SELECT count(*),md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text,'[]')) FROM {} t").format(sql.Identifier(name)))
                 result[name]=c.fetchone()
@@ -76,6 +77,7 @@ def main():
         with response:
             raw=response.read()
             return response.status,json.loads(raw) if raw else None
+    mechanic=None
     user=customer=car=service=None
     orders=[];statuses={}
     nonce=uuid.uuid4().hex[:8];password=secrets.token_urlsafe(40)
@@ -106,6 +108,8 @@ def main():
         guard();user.user_permissions.add(*Permission.objects.filter(content_type__app_label='taller',content_type__model='pagos',codename__in=['view_pagos','add_pagos','anular_pagos','reembolsar_pagos']))
         code,data=request('POST','/api/recepciones/',{'id_vehiculo':car.pk,'entregado_por':'Persona Ficticia','motivo':'Prueba Cobros HTTP','kilometraje':0,'combustible':'1/2'})
         assert code==201;order=data['id_orden'];orders.append(order)
+        guard();mechanic=Mecanicos.objects.create(nombre='Mecánico Ficticio HTTP',telefono='5550000001',especialidad='Pruebas')
+        code,_=request('POST',f'/api/ordenestrabajo/{order}/asignar-mecanico/',{'id_mecanico':mechanic.pk});assert code==200
         code,location=request('GET',f'/api/ordenestrabajo/{order}/ubicacion/');assert code==200
         code,budget=request('POST','/api/presupuestos/',{'id_orden':order,'partidas':[{'tipo':'servicio','id_servicio':service.pk,'cantidad':2}]});assert code==201
         code,budget=request('POST',f"/api/presupuestos/{budget['id_presupuesto']}/emitir/",{'revision':budget['revision']});assert code==200
@@ -183,6 +187,7 @@ def main():
             if car:car.delete()
             if customer:customer.delete()
             if session_key:Session.objects.filter(session_key=session_key).delete()
+            if mechanic:mechanic.delete()
             if user:user.delete()
     preserved=snapshot()==before
     print(json.dumps({'existing_records_preserved':preserved,'fictitious_records_removed':preserved}))

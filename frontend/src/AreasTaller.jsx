@@ -89,7 +89,6 @@ export default function AreasTaller({ solicitar, sesion, onAbrirOrden }) {
 
   return (
     <section>
-      <h2>Áreas del taller</h2>
       <p>Configura los espacios reales del taller. La ocupación física no depende del estado de reparación.</p>
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
@@ -109,6 +108,7 @@ export default function AreasTaller({ solicitar, sesion, onAbrirOrden }) {
       {carga.estado === 'cargando' && <p>Cargando áreas y vehículos…</p>}
       {carga.estado === 'error' && <><p role="alert">No se pudieron consultar las áreas. {carga.error}</p><button type="button" onClick={recargar}>Reintentar</button></>}
       {carga.estado === 'correcta' && <>
+        {areas.length > 0 && <h2>Ocupación por área</h2>}
         <p><button type="button" disabled={ocupado} onClick={recargar}>Actualizar ocupación</button></p>
         {areas.length === 0 && <p>No hay áreas configuradas. Crea las que correspondan a la distribución real del taller.</p>}
         <div className="areas-lista">

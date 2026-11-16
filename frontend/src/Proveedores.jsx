@@ -121,8 +121,6 @@ export default function Proveedores({ solicitar }) {
 
   return (
     <section>
-      <h2>Proveedores</h2>
-
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
 

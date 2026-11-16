@@ -119,8 +119,6 @@ export default function Categorias({ solicitar }) {
 
   return (
     <section>
-      <h2>Categorías de refacciones</h2>
-
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
 

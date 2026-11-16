@@ -4,7 +4,7 @@ from rest_framework import status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError, PermissionDenied
 from decimal import Decimal
 from django.db.models import DecimalField, F, Sum, BigIntegerField, OuterRef, Subquery, Value
 from rest_framework.decorators import action
@@ -253,6 +253,42 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        vehicle = self.request.query_params.get('id_vehiculo')
+        if vehicle is not None:
+            if not vehicle.isascii() or not vehicle.isdecimal() or len(vehicle) > 10 or not 0 < int(vehicle) <= 2147483647:
+                raise ValidationError({'id_vehiculo': 'Selecciona un vehículo válido.'})
+            queryset = queryset.filter(id_vehiculo_id=int(vehicle))
+        return queryset
+
+    @transaction.atomic
+    def list(self, request, *args, **kwargs):
+        kind = request.query_params.get('vista')
+        if kind is None:
+            return super().list(request, *args, **kwargs)
+        from .orden_filters import filter_orders
+        verify_test_database()
+        queryset = filter_orders(self.filter_queryset(self.get_queryset()), kind, request)
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            return self.get_paginated_response(self.get_serializer(page, many=True).data)
+        return Response(self.get_serializer(queryset, many=True).data)
+
+    def perform_create(self, serializer):
+        if serializer.validated_data.get('id_mecanico') is not None and not CanAddReception().has_permission(self.request,self):
+            raise PermissionDenied('Para asignar mecánico necesitas permisos de consulta y registro de recepción.')
+        serializer.save()
+
+    @action(detail=True, methods=['post'], url_path='asignar-mecanico',
+            permission_classes=[IsAuthenticated,CanAddReception])
+    @transaction.atomic
+    def asignar_mecanico(self, request, pk=None):
+        from .mecanico_orden import AssignMechanicInput, assign_mechanic
+        serializer=AssignMechanicInput(data=request.data);serializer.is_valid(raise_exception=True)
+        order=assign_mechanic(pk,serializer.validated_data['id_mecanico'])
+        return Response(self.get_serializer(order).data)
+
     def perform_update(self, serializer):
         from django.db import transaction
         with transaction.atomic():
@@ -262,6 +298,10 @@ class OrdenTrabajoViewSet(InventarioProtegidoMixin, CompatibilidadProtegidaMixin
                 raise ValidationError({"estado": "La orden cerrada es de consulta. Usa Cobros o Entrega; no se reabre mediante edición."})
             if serializer.validated_data.get("estado", fresh.estado) in ["Terminada", "Cancelada"]:
                 raise ValidationError({"estado": "Usa Terminar reparación o Cancelar desde Resumen, con auditoría y revalidación."})
+            if 'id_mecanico' in serializer.validated_data:
+                mechanic=serializer.validated_data['id_mecanico']
+                if (mechanic.pk if mechanic else None)!=fresh.id_mecanico_id and not CanAddReception().has_permission(self.request,self):
+                    raise PermissionDenied('Para cambiar el mecánico necesitas permisos de consulta y registro de recepción.')
             if "id_vehiculo" in serializer.validated_data:
                 if (serializer.validated_data["id_vehiculo"].pk != fresh.id_vehiculo_id
                     and fresh.presupuestos.exists()):

@@ -181,6 +181,8 @@ def main():
 
         def test_terminada_y_cancelada_no_liberan_lugar_salida_si(self):
             area = self.area(); self.move(area=area["id_area"])
+            mechanic=Mecanicos.objects.create(nombre='Mecánico Ficticio Áreas',telefono='5550000001',especialidad='Pruebas')
+            self.assertEqual(self.request('post',f'/api/ordenestrabajo/{self.orders[0].pk}/asignar-mecanico/',{'id_mecanico':mechanic.pk}).status_code,200)
             self.assertEqual(finish(self.client,self.orders[0].pk).status_code,201)
             self.assertEqual(self.request("get",f"/api/areas/{area['id_area']}/").json()["ocupacion"],1)
             response = self.move(action="salida")

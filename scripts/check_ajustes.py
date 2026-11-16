@@ -31,6 +31,7 @@ def main():
         Presupuestos,PartidasPresupuesto,DecisionesPresupuesto,EventosPresupuesto,AplicacionesRefaccion,EjecucionesOrden,Pagos,AjustesEjecucion,AjustesCargo,MovimientosInventarioAjuste)
     from taller.presupuesto_service import lock_budgets
     from taller.ejecucion_service import lock_execution
+    from taller.models import Mecanicos
     logging.disable(logging.CRITICAL)
 
     def signature(tables):
@@ -54,7 +55,8 @@ def main():
         actor.groups.add(Group.objects.get(name='Recepción'))
         customer=Clientes.objects.create(nombre='Cliente Ficticio Presupuesto',telefono='5550000000')
         car=Vehiculos.objects.create(id_cliente=customer,placas='P'+nonce,marca='Marca Ficticia',modelo='Modelo Demo',anio=2020)
-        orders=[Ordenestrabajo.objects.create(id_vehiculo=car,fecha=timezone.localdate(),estado='Pendiente',motivo='Prueba ficticia') for _ in range(2)]
+        mechanic=Mecanicos.objects.create(nombre='Mecánico Ficticio Regresión',telefono='5550000001',especialidad='Pruebas')
+        orders=[Ordenestrabajo.objects.create(id_vehiculo=car,id_mecanico=mechanic,fecha=timezone.localdate(),estado='Pendiente',motivo='Prueba ficticia') for _ in range(2)]
         category=Categoriasrefacciones.objects.create(nombre='Presupuesto Ficticio '+nonce)
         part=Refacciones.objects.create(id_categoria=category,nombre='Refacción Ficticia',codigo='P-'+nonce,precio_venta='10.00',stock_minimo=0,clasificacion='universal')
         service=Servicios.objects.create(descripcion='Servicio Ficticio',costo_base='25.00')
@@ -310,6 +312,7 @@ def main():
                 actor,customer,car,orders,category,part,service,provider,purchase,entry=items
                 entry.delete();purchase.delete();provider.delete();part.delete();category.delete();service.delete()
                 for order in orders:order.delete()
+                Mecanicos.objects.filter(pk=orders[0].id_mecanico_id).delete()
                 car.delete();customer.delete();actor.delete()
 
     def client_for_race(actor):

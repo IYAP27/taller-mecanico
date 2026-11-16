@@ -6,6 +6,11 @@ from rest_framework.permissions import BasePermission
 
 
 def verify_test_database():
+    # Se conserva el nombre para no alterar los servicios locales ya verificados.
+    if getattr(settings, 'TALLER_ENVIRONMENT', None) == 'demo':
+        from .demo_environment import verify_demo_database
+        verify_demo_database()
+        return
     expected = dotenv_values(settings.BASE_DIR / ".env.pruebas").get("DB_TEST_NAME")
     if (not getattr(settings, "RECEPCIONES_ENABLED", False)
         or not expected or not expected.startswith("taller_pruebas_")

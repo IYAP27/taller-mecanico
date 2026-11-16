@@ -8,6 +8,7 @@ import RefaccionesOrden from './RefaccionesOrden'
 import ServiciosOrden from './ServiciosOrden'
 import PresupuestoOrden from './PresupuestoOrden'
 import EjecucionOrden from './EjecucionOrden'
+import AsignarMecanico from './AsignarMecanico'
 
 const SECCIONES = [
   ['resumen', 'Resumen'], ['recepcion', 'Recepción'], ['ubicacion', 'Ubicación'],
@@ -15,7 +16,7 @@ const SECCIONES = [
   ['servicios', 'Servicios ejecutados'], ['refacciones', 'Refacciones asignadas'], ['pagos', 'Cobros'],
 ]
 
-export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, permisos, onCerrar, onActualizar }) {
+export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, permisos, onCerrar, onActualizar, permisosCobros }) {
   const [dato, setDato] = useState(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -35,7 +36,7 @@ export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, pe
     if (key !== seccion && confirmarSalida()) setSeccion(key)
   }
   function cerrar() { if (confirmarSalida()) onCerrar() }
-  const props = { orden: dato, solicitar, permisos, onCerrar: () => irA('resumen') }
+  const props = { orden: dato, solicitar, permisos, permisosCobros, revisionOrden: revision, onCerrar: () => irA('resumen') }
   const protegida = ['recepcion', 'ubicacion', 'diagnosticos', 'presupuesto', 'ejecucion'].includes(seccion)
   return <section className="orden-detalle" aria-label={`Detalle de orden ${orden.id_orden}`}>
     <header><h2>Orden #{orden.id_orden}</h2><button type="button" onClick={cerrar}>Cerrar detalle</button></header>
@@ -44,6 +45,9 @@ export default function DetalleOrden({ orden, inicial = 'resumen', solicitar, pe
     {!dato && !error && <p>Cargando orden…</p>}
     {dato && <>
       <p><strong>{dato.vehiculo_placas}</strong> · {dato.cliente_nombre} · Mecánico: {dato.mecanico_nombre || 'Sin asignar'}</p>
+      <AsignarMecanico destacado={seccion === 'resumen' && !dato.id_mecanico} orden={dato} solicitar={solicitar} permisos={permisos} onAsignado={(updated) => {
+        setDato(updated); setRevision((n) => n + 1); onActualizar?.()
+      }} />
       <p>Estado de reparación: <strong>{dato.estado}</strong> · Motivo: {dato.motivo}</p>
       <nav className="orden-secciones" aria-label="Secciones de la orden">
         {SECCIONES.map(([key, label]) => <button key={key} type="button" aria-pressed={seccion === key}

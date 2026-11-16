@@ -66,7 +66,10 @@ def create_journal(operation, lock_token, keys):
         raise OSError("El directorio de operaciones no admite enlaces simbólicos.")
     path = root / f"{operation}.json"
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as out:
-        json.dump({"version":1,"database":connection.settings_dict["NAME"],"lock":lock_token,"keys":keys}, out)
+        record = {"version":1,"database":connection.settings_dict["NAME"],"lock":lock_token,"keys":keys}
+        if getattr(settings, 'TALLER_ENVIRONMENT', None) == 'demo':
+            record['environment_id'] = settings.TALLER_DEMO_ID
+        json.dump(record, out)
         out.flush()
         os.fsync(out.fileno())
     return path
@@ -96,6 +99,9 @@ def recover_journal(path):
         verify_test_database()
         if record.get("database") != connection.settings_dict["NAME"]:
             raise ValueError("El diario pertenece a otra base; se requiere revisión antes de limpiar.")
+        if (getattr(settings, 'TALLER_ENVIRONMENT', None) == 'demo'
+                and record.get('environment_id') != settings.TALLER_DEMO_ID):
+            raise ValueError('El diario pertenece a otra demo; no se eliminan fotografías.')
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_try_advisory_xact_lock(%s,%s)", [74202, record["lock"]])
             if not cursor.fetchone()[0]:

@@ -154,7 +154,8 @@ etapa; la prueba de carga global sigue pendiente.
 Consultar [Recepción y fotos privadas](docs/RECEPCIONES.md) para el SQL aplicado,
 los permisos, las pruebas y el respaldo de fotografías. Desde **Órdenes de trabajo**
 se puede **Recibir vehículo** y consultar **Ver recepción** en cada orden. No se
-necesita un mecánico al ingresar; se asigna después editando la orden.
+necesita un mecánico al ingresar; se asigna desde el detalle antes de ejecutar
+trabajos o terminar la reparación.
 
 Se requiere un superusuario o pertenecer al grupo **Recepción**. Las cuentas
 registradas no reciben esos permisos automáticamente. El documento explica cómo
@@ -308,3 +309,50 @@ Entrega y reparación se muestran por separado. Se impiden los cambios terminale
 por CRUD, reaperturas y duplicados; se reutilizan los permisos de Recepción sin
 otorgar acceso financiero. Ver [Cierre, cancelación y entrega](docs/CIERRE_CANCELACION_ENTREGA.md)
 para SQL `009`, condiciones históricas, permisos, API y verificaciones.
+
+
+## Asignación de mecánico antes de reparar
+
+La recepción sigue permitiendo mecánico pendiente. En la cabecera del detalle,
+**Asignar mecánico** permite seleccionarlo sin salir de la orden. Servicios
+realizados, piezas utilizadas y **Terminar reparación** se bloquean hasta tenerlo
+asignado; la API aplica la regla bajo los mismos bloqueos transaccionales.
+Cancelar/entregar sin reparación conserva sus condiciones y no exige mecánico.
+Las órdenes cerradas/entregadas sin mecánico permanecen como historial sin
+asignaciones retroactivas. No se cambió el esquema nullable ni se ejecutaron
+migraciones. Ver [Mecánico en la orden](docs/MECANICO_EN_LA_ORDEN.md).
+
+## Búsqueda desde la barra superior
+
+Busca por placa parcial (sin distinguir guiones, espacios o mayúsculas), número
+de orden o folio de recepción. Seleccionar una orden abre su detalle; seleccionar
+un vehículo permite consultar sus órdenes. Los folios de recepción requieren
+permiso de consulta de recepción; se mantienen los accesos actuales a los demás
+recursos. Ver [Buscador global](docs/BUSCADOR_GLOBAL.md) para API, teclado y pruebas.
+
+## Pantalla Inicio
+
+Inicio es la vista inicial tras iniciar sesión. Ofrece Recibir vehículo y los
+conteos de Órdenes en curso y Vehículos listos para entregar; cada tarjeta abre
+su listado filtrado. Los conteos y filtros comparten las reglas existentes de
+estado, saldos, entrega y ubicación, respetando los permisos de cada cuenta.
+Ver [Inicio](docs/INICIO.md) para criterios, API y comprobaciones.
+
+## Preparación de demo HTTPS con Supabase
+
+La configuración independiente `config.settings_demo`, los contenedores y la
+plantilla [backend/.env.demo.example](backend/.env.demo.example) quedan preparados
+para revisión, sin publicar. No usan la base original ni `.env.pruebas`.
+Ver [Demo en la nube](docs/DEMO_NUBE.md) antes de configurar el alojamiento:
+instalación nueva sin duplicar SQL 001–009, migraciones de Django, fotos privadas,
+cuentas limitadas, verificación desde otro dispositivo y respaldo separado.
+
+La [demo local en contenedores](docs/DEMO_CONTENEDORES_LOCAL.md) ya se construyó
+y verificó con Caddy/Gunicorn/PostgreSQL, publicada solo en loopback. Usa un
+perfil local separado y configuración privada fuera del repositorio.
+
+## Despliegue de demo en Render
+
+Preparación de un solo servicio para React y Django, reutilizando la demo existente
+de Supabase: [guía de Render](docs/RENDER.md). Incluye variables, disco para diarios,
+auditoría de Data API y resultados; todavía no se ha publicado el servicio.

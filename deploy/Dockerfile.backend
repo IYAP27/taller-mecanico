@@ -1,0 +1,14 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DJANGO_SETTINGS_MODULE=config.settings_demo
+WORKDIR /app/backend
+COPY backend/requirements*.txt ./
+RUN pip install --no-cache-dir -r requirements-demo.txt
+COPY backend/config/ ./config/
+COPY backend/taller/ ./taller/
+COPY backend/manage.py ./manage.py
+COPY database/ /app/database/
+COPY deploy/start-demo*.sh /app/
+RUN useradd --uid 10001 --create-home taller && mkdir -p private_media staticfiles && chown -R taller:taller /app && chmod 700 private_media && chmod 755 /app/start-demo*.sh
+USER taller
+EXPOSE 8000
+CMD ["/app/start-demo.sh"]

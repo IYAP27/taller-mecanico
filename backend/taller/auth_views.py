@@ -27,6 +27,7 @@ def sesion(request):
         "csrfToken": get_token(request),
         "permisos_recepcion": permisos_recepcion(usuario),
         "permisos_cobros": financial_permissions(usuario),
+        "registro_publico": getattr(settings, 'PUBLIC_REGISTRATION_ENABLED', True),
     })
 
 
@@ -76,6 +77,7 @@ def iniciar_sesion(request):
         "csrfToken": get_token(request),
         "permisos_recepcion": permisos_recepcion(usuario),
         "permisos_cobros": financial_permissions(usuario),
+        "registro_publico": getattr(settings, 'PUBLIC_REGISTRATION_ENABLED', True),
     })
 
 
@@ -87,11 +89,14 @@ def cerrar_sesion(request):
     return JsonResponse({
         "autenticado": False,
         "csrfToken": get_token(request),
+        "registro_publico": getattr(settings, 'PUBLIC_REGISTRATION_ENABLED', True),
     })
 
 @require_POST
 @csrf_protect
 def registrar_usuario(request):
+    if not getattr(settings, 'PUBLIC_REGISTRATION_ENABLED', True):
+        return JsonResponse({'detail': 'Las cuentas de demo las crea el administrador.'}, status=403)
     try:
         datos = json.loads(request.body)
     except (ValueError, UnicodeDecodeError):

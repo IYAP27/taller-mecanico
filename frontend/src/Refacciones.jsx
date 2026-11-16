@@ -184,8 +184,6 @@ export default function Refacciones({ solicitar }) {
 
   return (
     <section>
-      <h2>Refacciones</h2>
-
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
 

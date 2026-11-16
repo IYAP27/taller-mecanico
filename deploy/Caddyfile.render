@@ -1,0 +1,43 @@
+{
+    admin off
+    auto_https off
+}
+:{$PORT} {
+    bind 0.0.0.0
+    encode zstd gzip
+    request_body {
+        max_size 55MB
+    }
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy same-origin
+        X-Frame-Options DENY
+    }
+    @backend path /api /api/* /admin /admin/* /api-auth /api-auth/*
+    handle @backend {
+        reverse_proxy 127.0.0.1:8000 {
+            # Render termina HTTPS. No confiar en un encabezado del visitante.
+            header_up X-Forwarded-Proto https
+        }
+    }
+    handle_path /static/* {
+        root * /app/backend/staticfiles
+        file_server
+    }
+    @private path /media /media/* /private_media /private_media/* /.env /.env.*
+    handle @private {
+        respond 404
+    }
+    handle /assets/* {
+        root * /srv/frontend
+        header Cache-Control "public, max-age=31536000, immutable"
+        file_server
+    }
+    handle {
+        root * /srv/frontend
+        try_files {path} /index.html
+        header Cache-Control no-cache
+        file_server
+    }
+}

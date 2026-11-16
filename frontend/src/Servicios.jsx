@@ -121,8 +121,6 @@ export default function Servicios({ solicitar }) {
 
   return (
     <section>
-      <h2>Servicios</h2>
-
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
 

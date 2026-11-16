@@ -12,9 +12,12 @@ import Servicios from './Servicios'
 import Clientes from './Clientes'
 import Registro from './Registro'
 import AreasTaller from './AreasTaller'
+import BuscadorGlobal from './BuscadorGlobal'
+import Inicio from './Inicio'
 import './App.css'
 
 const MODULOS = [
+  { clave: 'inicio', titulo: 'Inicio', grupo: 'Operación', icono: 'inicio', descripcion: 'Recibe vehículos y consulta el avance del taller.', componente: Inicio },
   { clave: 'areas', titulo: 'Áreas del taller', grupo: 'Operación', icono: 'cajas', descripcion: 'Capacidad, presencia y movimientos de los vehículos.', componente: AreasTaller },
   { clave: 'ordenes', titulo: 'Órdenes de trabajo', grupo: 'Operación', icono: 'orden', descripcion: 'Da seguimiento a las reparaciones, los diagnósticos y los pagos.', componente: Ordenes },
   { clave: 'citas', titulo: 'Citas', grupo: 'Operación', icono: 'calendario', descripcion: 'Organiza las visitas y la atención de los vehículos.', componente: Citas },
@@ -32,6 +35,7 @@ const MODULOS = [
 const GRUPOS = ['Operación', 'Abastecimiento', 'Catálogos']
 
 const TRAZOS = {
+  inicio: 'M3 11l9-8 9 8 M5 10v11h14V10 M9 21v-7h6v7',
   orden: 'M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 12h8 M8 16h5',
   calendario: 'M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16 M8 14h2 M14 14h2 M8 18h2',
   personas: 'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-2a7 7 0 0 1 14 0v2 M17 5a4 4 0 0 1 0 8 M22 21v-2a7 7 0 0 0-4-6',
@@ -101,8 +105,11 @@ export default function App() {
   const [ocupado, setOcupado] = useState(false)
   const [mostrarRegistro, setMostrarRegistro] = useState(false)
   const [mostrarClave, setMostrarClave] = useState(false)
-  const [modulo, setModulo] = useState('clientes')
+  const [modulo, setModulo] = useState('inicio')
   const [ordenInicial, setOrdenInicial] = useState(null)
+  const [vehiculoInicial, setVehiculoInicial] = useState(null)
+  const [entradaOrdenes, setEntradaOrdenes] = useState(null)
+  const [apertura, setApertura] = useState(0)
   const [menuAbierto, setMenuAbierto] = useState(false)
   const contenidoRef = useRef(null)
 
@@ -130,7 +137,10 @@ export default function App() {
         body: JSON.stringify({ username: datos.get('username'), password: datos.get('password') }),
       })
       formulario.reset()
-      setModulo('clientes')
+      setModulo('inicio')
+      setOrdenInicial(null)
+      setVehiculoInicial(null)
+      setEntradaOrdenes(null)
       setMostrarRegistro(false)
       setMostrarClave(false)
       setMenuAbierto(false)
@@ -152,7 +162,10 @@ export default function App() {
         method: 'POST',
         headers: { 'X-CSRFToken': actual.csrfToken },
       })
-      setModulo('clientes')
+      setModulo('inicio')
+      setOrdenInicial(null)
+      setVehiculoInicial(null)
+      setEntradaOrdenes(null)
       setMostrarRegistro(false)
       setMostrarClave(false)
       setMenuAbierto(false)
@@ -164,9 +177,12 @@ export default function App() {
     }
   }
 
-  function navegar(clave, orden = null) {
+  function navegar(clave, orden = null, vehiculo = null, opciones = null) {
     setModulo(clave)
     setOrdenInicial(clave === 'ordenes' ? orden : null)
+    setVehiculoInicial(clave === 'ordenes' ? vehiculo : null)
+    setEntradaOrdenes(clave === 'ordenes' ? opciones : null)
+    if (orden || vehiculo || opciones) setApertura((n) => n + 1)
     setMenuAbierto(false)
     contenidoRef.current?.focus({ preventScroll: true })
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -236,10 +252,10 @@ export default function App() {
                     </button>
                   </fieldset>
                 </form>
-                <div className="acceso-registro">
+                {sesion.registro_publico !== false && <div className="acceso-registro">
                   <span>¿Aún no tienes una cuenta?</span>
                   <button className="boton-texto" type="button" disabled={ocupado} onClick={() => { setError(''); setMostrarRegistro(true) }}>Crear una cuenta</button>
-                </div>
+                </div>}
               </>
             )}
           </div>
@@ -248,7 +264,7 @@ export default function App() {
     )
   }
 
-  const actual = MODULOS.find((item) => item.clave === modulo) || MODULOS.find((item) => item.clave === 'clientes')
+  const actual = MODULOS.find((item) => item.clave === modulo) || MODULOS.find((item) => item.clave === 'inicio')
   const Modulo = actual.componente
   const inicial = String(sesion.usuario || 'U').charAt(0).toUpperCase()
 
@@ -280,6 +296,10 @@ export default function App() {
       <div className="espacio-trabajo">
         <header className="barra-superior">
           <div className="ruta-modulo"><span>Taller</span><span aria-hidden="true">/</span><strong>{actual.titulo}</strong></div>
+          <BuscadorGlobal solicitar={solicitar} onAbrir={(resultado) => {
+            if (resultado.tipo === 'orden') navegar('ordenes', { id_orden: resultado.id, seccion: 'resumen' })
+            else navegar('ordenes', null, resultado)
+          }} />
           <div className="sesion-usuario">
             <span className="avatar" aria-hidden="true">{inicial}</span>
             <span className="nombre-usuario">{sesion.usuario}</span>
@@ -295,7 +315,12 @@ export default function App() {
             <span className="distintivo-modulo" aria-hidden="true"><Icono nombre={actual.icono} /></span>
           </div>
           {error && <p role="alert">{error}</p>}
-          <div className="modulo-contenedor"><Modulo key={modulo} solicitar={solicitar} sesion={sesion} ordenInicial={ordenInicial} onAbrirOrden={(orden) => navegar('ordenes', orden)} /></div>
+          <div className="modulo-contenedor"><Modulo key={`${modulo}-${ordenInicial?.id_orden || ''}-${vehiculoInicial?.id_vehiculo || ''}-${entradaOrdenes?.vista || ''}-${Boolean(entradaOrdenes?.recibir)}-${apertura}`} solicitar={solicitar} sesion={sesion} ordenInicial={ordenInicial}
+            vehiculoInicial={vehiculoInicial} onQuitarFiltro={() => navegar('ordenes')}
+            vistaInicial={entradaOrdenes?.vista} recibirInicial={entradaOrdenes?.recibir}
+            onRecibir={() => navegar('ordenes', null, null, { recibir: true })}
+            onVerOrdenes={(vista) => navegar('ordenes', null, null, { vista })}
+            onAbrirOrden={(orden) => navegar('ordenes', orden)} /></div>
           <footer className="pie-contenido">Taller mecánico<span>Gestión y seguimiento</span></footer>
         </main>
       </div>

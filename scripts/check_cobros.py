@@ -32,6 +32,7 @@ def main():
         AjustesEjecucion,AjustesCargo,MovimientosInventarioAjuste)
     from taller.cobro_service import lock_order
     from taller.ejecucion_service import lock_execution
+    from taller.models import Mecanicos
     logging.disable(logging.CRITICAL)
 
     def signature():
@@ -54,7 +55,8 @@ def main():
         actor.user_permissions.add(*Permission.objects.filter(content_type__app_label='taller',content_type__model='pagos',codename__in=finance_codes))
         customer=Clientes.objects.create(nombre='Cliente Ficticio Cobros',telefono='5550000000')
         car=Vehiculos.objects.create(id_cliente=customer,placas='C'+nonce,marca='Ficticia',modelo='Demostración',anio=2020)
-        orders=[Ordenestrabajo.objects.create(id_vehiculo=car,fecha=timezone.localdate(),estado='Pendiente',motivo='Prueba ficticia de cobros') for _ in range(2)]
+        mechanic=Mecanicos.objects.create(nombre='Mecánico Ficticio Regresión',telefono='5550000001',especialidad='Pruebas')
+        orders=[Ordenestrabajo.objects.create(id_vehiculo=car,id_mecanico=mechanic,fecha=timezone.localdate(),estado='Pendiente',motivo='Prueba ficticia de cobros') for _ in range(2)]
         service=Servicios.objects.create(descripcion='Servicio Ficticio Cobros',costo_base='50.00')
         Detalleorden.objects.create(id_orden=orders[0],id_servicio=service,cantidad=2,precio_unitario='50.00')
         return actor,customer,car,orders,service
@@ -293,6 +295,7 @@ def main():
                     DecisionesPresupuesto.objects.filter(presupuesto=b).delete();EventosPresupuesto.objects.filter(presupuesto=b).delete();PartidasPresupuesto.objects.filter(presupuesto=b).delete();b.delete()
                 actor,customer,car,orders,service=items
                 for order in orders:order.delete()
+                Mecanicos.objects.filter(pk=orders[0].id_mecanico_id).delete()
                 service.delete();car.delete();customer.delete();actor.delete()
 
     class RaceTests(unittest.TestCase):

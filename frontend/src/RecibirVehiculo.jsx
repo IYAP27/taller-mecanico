@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import Vehiculos from './Vehiculos'
 
 const INICIAL = {
   id_vehiculo: '', id_area: '', entregado_por: '', motivo: '', kilometraje: '', combustible: '',
   danos_visibles: '', observaciones: '', pertenencias: '',
 }
 
-export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuardada }) {
+export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuardada, onVehiculoCreado }) {
+  const [mostrarVehiculo, setMostrarVehiculo] = useState(false)
+  const [vehiculosNuevos, setVehiculosNuevos] = useState([])
+  const [mensaje, setMensaje] = useState('')
   const [datos, setDatos] = useState({ ...INICIAL })
   const [fotos, setFotos] = useState([])
   const [error, setError] = useState('')
@@ -14,7 +18,9 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
   const [cargaAreas, setCargaAreas] = useState({ estado: 'cargando', error: '' })
   const [revisionAreas, setRevisionAreas] = useState(0)
   const urls = useRef(new Set())
-  const vehiculo = vehiculos.find((item) => String(item.id_vehiculo) === datos.id_vehiculo)
+  const selectorVehiculo = useRef(null)
+  const listaVehiculos = [...new Map([...vehiculos, ...vehiculosNuevos].map((v) => [v.id_vehiculo, v])).values()]
+  const vehiculo = listaVehiculos.find((item) => String(item.id_vehiculo) === datos.id_vehiculo)
 
   useEffect(() => {
     const activas = urls.current
@@ -91,8 +97,11 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
 
   return (
     <section aria-labelledby="titulo-recepcion">
+      <div hidden={mostrarVehiculo}>
       <h2 id="titulo-recepcion">Recibir vehículo</h2>
       <p>Se creará una orden pendiente. Puedes asignar el mecánico después.</p>
+      <div className="acciones-formulario"><button type="button" disabled={ocupado} onClick={() => setMostrarVehiculo(true)}>Registrar vehículo</button></div>
+      {mensaje && <p role="status">{mensaje}</p>}
       {error && <p role="alert">{error}</p>}
       {cargaAreas.estado === 'error' && <><p role="alert">No se pudieron cargar las áreas. {cargaAreas.error}</p><button type="button" disabled={ocupado} onClick={actualizarAreas}>Reintentar áreas</button></>}
       {cargaAreas.estado === 'cargando' && <p>Cargando áreas disponibles…</p>}
@@ -104,9 +113,9 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
             <legend>Vehículo y entrega</legend>
             <p>
               <label htmlFor="recepcion-vehiculo">Vehículo</label>
-              <select id="recepcion-vehiculo" name="id_vehiculo" value={datos.id_vehiculo} onChange={cambiar} required>
+              <select ref={selectorVehiculo} id="recepcion-vehiculo" name="id_vehiculo" value={datos.id_vehiculo} onChange={cambiar} required>
                 <option value="">Selecciona un vehículo existente</option>
-                {vehiculos.map((item) => <option key={item.id_vehiculo} value={item.id_vehiculo}>{item.placas} — {item.marca} {item.modelo}</option>)}
+                {listaVehiculos.map((item) => <option key={item.id_vehiculo} value={item.id_vehiculo}>{item.placas} — {item.marca} {item.modelo}</option>)}
               </select>
             </p>
             <p><span className="etiqueta-recepcion">Cliente</span><strong>{vehiculo?.cliente_nombre || 'Selecciona un vehículo'}</strong></p>
@@ -175,6 +184,15 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
           <p>El folio, la fecha de ingreso y el usuario receptor se registran al guardar.</p>
         </fieldset>
       </form>
+      </div>
+      {mostrarVehiculo && <div className="alta-contextual"><Vehiculos solicitar={solicitar} soloAlta
+        onCancelar={() => { setMostrarVehiculo(false); requestAnimationFrame(() => selectorVehiculo.current?.focus()) }}
+        onGuardado={(nuevo) => {
+          setVehiculosNuevos((actual) => [...actual.filter((v) => v.id_vehiculo !== nuevo.id_vehiculo), nuevo])
+          setDatos((actual) => ({ ...actual, id_vehiculo: String(nuevo.id_vehiculo) }))
+          onVehiculoCreado?.(nuevo)
+          setMostrarVehiculo(false); requestAnimationFrame(() => selectorVehiculo.current?.focus()); setMensaje('Vehículo registrado y seleccionado. Se conservan los datos y fotografías de recepción.')
+        }} /></div>}
     </section>
   )
 }

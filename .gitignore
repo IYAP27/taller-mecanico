@@ -11,6 +11,11 @@
 credentials*
 *credentials*.json
 secrets.*
+*.env
+*.docker.env
+compose.env
+postgres.password
+accesos-demo*.json
 *.pem
 *.key
 *.p12
@@ -52,6 +57,7 @@ respaldos/
 *.partial
 /backend/private_media/
 /private_media/
+/backend/staticfiles/
 *.log
 *.sqlite3
 *.csv

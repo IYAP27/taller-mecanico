@@ -42,6 +42,7 @@ def main():
     from taller.models import Clientes,Vehiculos,Ordenestrabajo,Recepciones,AreasTaller,UbicacionesVehiculo,MovimientosVehiculo
     from taller.models import OperacionesOrden
     from taller.ubicacion_service import lock_yard
+    from taller.models import Mecanicos
     logging.disable(logging.CRITICAL)
     def guard():
         verify_destination(connection)
@@ -49,7 +50,7 @@ def main():
     def snapshot():
         verify_destination(connection)
         result={}
-        for name in ["clientes","vehiculos","ordenestrabajo","recepciones","fotosrecepcion","areastaller","ubicacionesvehiculo","movimientosvehiculo","auth_user","auth_user_groups","django_session","pagos","refaccionesorden","detallecompra"]:
+        for name in ["mecanicos","clientes","vehiculos","ordenestrabajo","recepciones","fotosrecepcion","areastaller","ubicacionesvehiculo","movimientosvehiculo","auth_user","auth_user_groups","django_session","pagos","refaccionesorden","detallecompra"]:
             with connection.cursor() as c:
                 c.execute(sql.SQL("SELECT count(*),md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text,'[]')) FROM {} t").format(sql.Identifier(name)))
                 result[name]=c.fetchone()
@@ -69,6 +70,7 @@ def main():
         with response:
             raw=response.read()
             return response.status,json.loads(raw) if raw else None
+    mechanic=None
     user=customer=None;vehicles=[];orders=[];areas=[];statuses={}
     nonce=uuid.uuid4().hex[:8];password=secrets.token_urlsafe(40)
     try:
@@ -89,6 +91,8 @@ def main():
         base={"entregado_por":"Persona Ficticia HTTP","motivo":"Ingreso ficticio HTTP","kilometraje":0,"combustible":"1/2"}
         code,data=request("POST","/api/recepciones/",{**base,"id_vehiculo":vehicles[0].pk,"id_area":areas[0]});assert code==201
         order1=data["id_orden"];orders.append(order1);statuses["POST recepción con área"]=code
+        guard();mechanic=Mecanicos.objects.create(nombre='Mecánico Ficticio HTTP',telefono='5550000001',especialidad='Pruebas')
+        code,_=request('POST',f'/api/ordenestrabajo/{order1}/asignar-mecanico/',{'id_mecanico':mechanic.pk});assert code==200
         code,data=request("GET",f"/api/areas/{areas[0]}/");assert code==200 and data["ocupacion"]==1 and data["disponibles"]==0 and data["vehiculos"][0]["id_orden"]==order1
         statuses["GET capacidad y vehículos presentes"]=code
         count=Ordenestrabajo.objects.count()
@@ -133,6 +137,7 @@ def main():
             for vehicle in vehicles:vehicle.delete()
             if customer:customer.delete()
             if session_key:Session.objects.filter(session_key=session_key).delete()
+            if mechanic:mechanic.delete()
             if user:user.delete()
     preserved=snapshot()==before
     assert preserved

@@ -6,6 +6,8 @@ from .ubicaciones import AreaViewSet
 from .ejecuciones import EjecucionViewSet
 from .ajustes import AjusteEjecucionViewSet
 from .ciclo import CicloOrdenViewSet
+from .buscador import BusquedaGlobal
+from .inicio import InicioView
 from .presupuestos import PresupuestoViewSet, DiagnosticoViewSet
 
 from .auth_views import (
@@ -125,6 +127,8 @@ router.register("anulaciones-pago", AnulacionPagoViewSet, basename="anulacion-pa
 router.register("reembolsos", ReembolsoViewSet, basename="reembolso")
 
 urlpatterns = [
+    path("inicio/", InicioView.as_view(), name="inicio"),
+    path("buscar/", BusquedaGlobal.as_view(), name="busqueda-global"),
     path("recepciones/<int:pk>/fotos/<int:foto_id>/contenido/", ReceptionPhotoContent.as_view(), name="foto-recepcion-contenido"),
     path("auth/sesion/", sesion, name="sesion"),
     path("auth/login/", iniciar_sesion, name="login"),
