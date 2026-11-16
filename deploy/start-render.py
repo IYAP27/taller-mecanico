@@ -1,5 +1,6 @@
 """Supervisa ambos procesos; el arranque no instala ni siembra la base."""
 import os
+import json
 from pathlib import Path
 import pwd
 import signal
@@ -27,13 +28,18 @@ def main():
     for command in [('check',), ('check_demo_access',), ('check_demo_storage',),
                     ('cleanup_recepcion_files',),
                     ('collectstatic', '--noinput')]:
-        result = subprocess.run([sys.executable, '-B', 'manage.py', *command,
-                                 '--settings=config.settings_render'], capture_output=True)
-        if result.returncode:
-            raise SystemExit(f'Falló {command[0]}; revisar configuración privada, identidad y permisos. Detalles omitidos.')
+        result = subprocess.run([sys.executable, '-B', str(Path(__file__).with_name('render-command.py')), command[0]], capture_output=True)
+        try:
+            diagnostic = json.loads(result.stdout)
+        except (ValueError, UnicodeDecodeError):
+            diagnostic = {'stage': command[0], 'status': 'error', 'category': 'DIAGNOSTIC_UNAVAILABLE', 'variables': []}
+        if result.returncode or diagnostic.get('status') != 'ok':
+            # El hijo solo genera datos permitidos; jamás volcar stderr ni un traceback.
+            print(json.dumps(diagnostic), flush=True)
+            raise SystemExit(f'Falló la etapa {command[0]}; consultar el diagnóstico seguro anterior.')
         print(f'{command[0]}: correcto', flush=True)
         if command[0] == 'cleanup_recepcion_files':
-            print(result.stdout.decode(errors='replace').strip(), flush=True)
+            print(json.dumps(diagnostic), flush=True)
     processes = []
 
     def stop(*args):

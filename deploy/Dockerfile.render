@@ -20,6 +20,7 @@ COPY backend/manage.py ./manage.py
 COPY database/changes/010_diario_fotos_postgresql.sql /app/database/changes/010_diario_fotos_postgresql.sql
 COPY deploy/Caddyfile.render /app/Caddyfile
 COPY deploy/start-render.py /app/start-render.py
+COPY deploy/render-command.py /app/render-command.py
 RUN useradd --uid 10001 --create-home taller && mkdir -p staticfiles && chown -R taller:taller /app
 ENV HOME=/home/taller
 USER taller

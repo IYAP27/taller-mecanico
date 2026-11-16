@@ -4,9 +4,9 @@ import re
 import uuid
 from pathlib import Path
 
-from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 from .settings_base import *  # noqa: F403
+from .demo_errors import DemoConfigurationError
 
 if os.environ.get('DJANGO_DEMO_ENV_FILE'):
     load_dotenv(os.environ['DJANGO_DEMO_ENV_FILE'], override=False)
@@ -15,24 +15,24 @@ if os.environ.get('DJANGO_DEMO_ENV_FILE'):
 def required(name):
     value = os.environ.get(name, '').strip()
     if not value:
-        raise ImproperlyConfigured(f'Falta la variable {name}; no se usa la configuración local.')
+        raise DemoConfigurationError(name, 'MISSING')
     return value
 
 
 if required('TALLER_DEMO_ENABLED') != 'true':
-    raise ImproperlyConfigured('La demo exige TALLER_DEMO_ENABLED=true explícito.')
+    raise DemoConfigurationError('TALLER_DEMO_ENABLED', 'INVALID')
 TALLER_ENVIRONMENT = 'demo'
 try:
     TALLER_DEMO_ID = str(uuid.UUID(required('TALLER_DEMO_ID')))
 except ValueError:
-    raise ImproperlyConfigured('TALLER_DEMO_ID debe ser un UUID propio de esta demo.') from None
+    raise DemoConfigurationError('TALLER_DEMO_ID', 'INVALID') from None
 SECRET_KEY = required('DJANGO_SECRET_KEY')
 if len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5:
-    raise ImproperlyConfigured('DJANGO_SECRET_KEY debe ser aleatoria y tener al menos 50 caracteres.')
+    raise DemoConfigurationError('DJANGO_SECRET_KEY', 'WEAK')
 DEBUG = False
 DEMO_DOMAIN = required('DEMO_DOMAIN')
 if not re.fullmatch(r'[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?', DEMO_DOMAIN) or '.' not in DEMO_DOMAIN:
-    raise ImproperlyConfigured('DEMO_DOMAIN debe ser un dominio sin esquema, puerto ni ruta.')
+    raise DemoConfigurationError('DEMO_DOMAIN', 'INVALID')
 ALLOWED_HOSTS = [DEMO_DOMAIN]
 CSRF_TRUSTED_ORIGINS = [f'https://{DEMO_DOMAIN}']
 DATABASES = {'default': {
@@ -44,9 +44,9 @@ DATABASES = {'default': {
     'OPTIONS': {'sslmode': 'require', 'connect_timeout': 10, 'prepare_threshold': None},
 }}
 if DATABASES['default']['NAME'].startswith('taller_pruebas_'):
-    raise ImproperlyConfigured('La demo no puede seleccionar la copia local de pruebas.')
+    raise DemoConfigurationError('DEMO_DB_NAME', 'UNSAFE_TARGET')
 if DATABASES['default']['PORT'] != '5432':
-    raise ImproperlyConfigured('Usa conexión directa o pooler de sesión en puerto 5432, no pooler transaccional.')
+    raise DemoConfigurationError('DEMO_DB_PORT', 'INVALID')
 SESSION_ENGINE = 'django.contrib.sessions.backends.db'
 SESSION_COOKIE_NAME = '__Host-taller_demo_session'
 CSRF_COOKIE_NAME = '__Host-taller_demo_csrf'

@@ -221,3 +221,67 @@ Antes de publicar: revisar esta actualización de `main` en GitHub, seleccionar 
 sin disco y actualizar Environment según esta guía. No se ha creado ni modificado
 un servicio Render. Siguen pendientes HTTPS real del alojamiento, suspensión y
 reactivación Free y la revisión visual. No se presenta esta demo como producción.
+
+## Diagnóstico seguro de un arranque fallido
+
+El mensaje antiguo `Falló check ... Detalles omitidos` se generaba en
+`deploy/start-render.py` al fallar `manage.py check --settings=config.settings_render`.
+Ese comando carga configuración y revisa Django, antes de las comprobaciones
+explícitas de la identidad de PostgreSQL y del bucket. Por tanto, ese mensaje
+por sí solo no confirmaba un problema de permisos de Supabase.
+
+Cada etapa ahora se ejecuta mediante `deploy/render-command.py`, que captura la
+salida interna y devuelve exclusivamente un JSON controlado. No registra valores,
+excepciones completas, tracebacks ni cadenas de conexión. Ejemplo de fallo
+reproducido al omitir una variable (no identifica la causa del primer despliegue):
+
+```json
+{"stage":"check","status":"error","category":"CONFIG_MISSING","variables":["DJANGO_SECRET_KEY"]}
+```
+
+| Categoría | Qué revisar en Environment, sin compartir sus valores |
+| --- | --- |
+| `CONFIG_MISSING` | Copiar la variable nombrada desde la configuración privada existente; no dejarla vacía |
+| `CONFIG_WEAK` | Reutilizar el `DJANGO_SECRET_KEY` existente, con al menos 50 caracteres; no generar otro para resolver el fallo |
+| `CONFIG_INVALID` | Formato de la variable nombrada: UUID, dominio sin esquema/ruta, activación explícita o puerto de sesión |
+| `CONFIG_UNSAFE_TARGET` | Se seleccionó una base local de pruebas; no debe usarse en Render |
+| `DJANGO_SYSTEM_CHECK` | Revisar los códigos de Django listados en `check_ids` |
+| `DATABASE_DNS`, `DATABASE_NETWORK`, `DATABASE_TIMEOUT` | Endpoint y conectividad de PostgreSQL; si no hay IPv6, usar el pooler de sesión 5432 del mismo proyecto |
+| `DATABASE_AUTH` | Usuario/contraseña PostgreSQL, no la API key de Storage |
+| `DATABASE_TLS` | Conexión TLS/certificados, sin desactivar SSL |
+| `DEMO_IDENTITY_OR_PERMISSION` | UUID estable y destino de la demo ya instalada; no regenerar identidad ni reinstalar |
+| `COMMAND_CHECK_FAILED` | Revisar la etapa (`check_demo_access` o `check_demo_storage`); la auditoría o bucket no pasó |
+| `DIAGNOSTIC_UNAVAILABLE`, `UNEXPECTED_ERROR`, `DEPENDENCY_MISSING` | Revisar imagen y etapa; no activar DEBUG ni volcar el entorno para investigar |
+
+`DEMO_DOMAIN` vacío **o con espacios** usa `RENDER_EXTERNAL_HOSTNAME`. Antes, una
+cadena con espacios impedía ese fallback; se corrigió sin aceptar dominios con
+esquema o rutas. Si falta también el hostname de Render, el diagnóstico indica
+`DEMO_DOMAIN`; se puede configurar el dominio público explícitamente.
+
+Se reprodujo el arranque sin volumen con el hostname público
+`taller-mecanico-etzt.onrender.com`, sin `DEMO_DOMAIN`, usando solo las variables
+privadas documentadas y `RENDER_EXTERNAL_HOSTNAME`. La imagen anterior ya
+arrancaba con esa configuración completa. No se tiene acceso al Environment ni
+al error original detallado de Render: **la causa exacta del primer despliegue
+sigue sin confirmar**. El diagnóstico nuevo permitirá identificarla en sus logs.
+
+La imagen nueva pasó 20 comprobaciones HTTPS reales con ese dominio simulado
+localmente: arranque completo sin volumen, hosts/CSRF correctos, React, login,
+foto existente de la orden 3 y 403 sin permiso. No se crearon registros del
+taller ni se reaplicó SQL. El diagnóstico de variable omitida también se probó
+ejecutando el CMD completo del contenedor; regresó código 1 y JSON seguro.
+Reporte privado: `~/.config/taller-demo-supabase/verificacion-render-public.json`.
+
+Pruebas de regresión, sin red ni base de datos (6 pruebas nuevas y 8 existentes):
+
+```bash
+backend/.venv/bin/python -B scripts/check_render_diagnostics.py
+backend/.venv/bin/python -B scripts/check_render_config.py
+```
+
+Cubren variables ausentes e inválidas, dominio público automático y con espacios,
+clasificación de fallos y ausencia de valores privados en stdout/stderr. La prueba
+HTTPS de la imagen utiliza resolución local explícita y CA de prueba para el
+hostname público; no modifica DNS/hosts ni el servicio de Render. No reinstala ni
+reaplica SQL 010. Después del push, desplegar el último commit de `main` y revisar
+el JSON de la primera etapa que falle. No enviar capturas de Environment con valores.
