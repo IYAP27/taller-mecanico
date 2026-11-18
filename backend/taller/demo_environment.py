@@ -1,4 +1,4 @@
-"""Identidad de la base de demo, distinta de las guardas de .env.pruebas."""
+"""Verifica base efectiva e identidad estable de la instalación Supabase."""
 from django.conf import settings
 from django.db import connection
 from rest_framework.exceptions import PermissionDenied

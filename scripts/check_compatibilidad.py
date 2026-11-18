@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Catálogo y comparación en .env.pruebas; ejecución/stock se comprueban en check_ejecucion.py."""
+"""Catálogo y comparación en PostgreSQL aislado; ejecución/stock se comprueban en check_ejecucion.py."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import json

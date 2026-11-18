@@ -1,6 +1,6 @@
 -- Generado desde database/schema.sql SHA256 79dc89963f03dc354c49f3e7e397611ee802591a7642ace78b192fd577594a36
 -- Incluye cambios 001-010. NO volver a aplicarlos. Sin datos ni tablas auth_/django_.
--- Instalar solamente con bootstrap_demo, dentro de su transacción y en una base nueva.
+-- Soporte de pruebas aisladas, sin datos; no ejecutar sobre Supabase existente.
 
 CREATE FUNCTION public.conservar_vehiculo_historial() RETURNS trigger
     LANGUAGE plpgsql

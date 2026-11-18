@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pruebas DRF sobre .env.pruebas: fixtures ficticias y rollback por prueba.
+"""Pruebas DRF sobre PostgreSQL aislado: fixtures ficticias y rollback por prueba.
 
 No usa el test runner que crearía otra base ni ejecuta migraciones. La secuencia
 de clientes de la copia puede avanzar; los registros ficticios no se conservan.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Reutiliza las pruebas HTTPS/Storage con el perfil Render, sin red ni DB."""
-import check_demo_config
+import check_cloud_config
 import sys
 
-original = check_demo_config.demo_env
+original = check_cloud_config.test_environment
 
 
 def render_env():
@@ -14,5 +14,5 @@ def render_env():
 
 
 if __name__ == '__main__':
-    check_demo_config.demo_env = render_env
-    sys.exit(check_demo_config.main())
+    check_cloud_config.test_environment = render_env
+    sys.exit(check_cloud_config.main())

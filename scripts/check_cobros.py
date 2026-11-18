@@ -258,7 +258,7 @@ def main():
             strict=APIClient(enforce_csrf_checks=True,HTTP_HOST='localhost');strict.force_login(self.actor)
             self.assertEqual(strict.post('/api/pagos/',payment_payload(self.order),format='json').status_code,403)
             with override_settings(RECEPCIONES_ENABLED=False):self.assertEqual(self.pay().status_code,403)
-            with override_settings(RECEPCIONES_ORIGINAL_DATABASE=connection.settings_dict['NAME']):
+            with override_settings(TALLER_DEMO_ID=str(uuid.uuid4())):
                 self.assertEqual(self.pay().status_code,403)
             for path in ['/api/cobros/','/api/pagos/','/api/anulaciones-pago/','/api/reembolsos/']:
                 self.assertEqual(self.req('get',path).status_code,400)

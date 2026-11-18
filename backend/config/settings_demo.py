@@ -1,4 +1,4 @@
-"""Demo HTTPS aislada; nunca importa settings.py ni carga .env/.env.pruebas."""
+"""Configuración compartida de la instalación nube; secretos solo desde el entorno."""
 import os
 import re
 import uuid

@@ -8,7 +8,6 @@ from .settings_demo import *  # noqa: F403,F401,E402
 
 # Caddy reconstruye X-Forwarded-Proto; Gunicorn solo escucha en loopback.
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-RECEPCIONES_JOURNAL_DATABASE = True
 # Solo temporales de solicitud; ninguna limpieza durable depende de /tmp.
 RECEPCIONES_PRIVATE_ROOT = Path('/tmp/taller-recepciones')  # noqa: F405
 RECEPCIONES_OPERATIONS_ROOT = RECEPCIONES_PRIVATE_ROOT / 'operations'

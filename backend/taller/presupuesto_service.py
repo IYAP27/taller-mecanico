@@ -22,7 +22,7 @@ class BudgetConflict(APIException):
 
 
 def lock_budgets():
-    lock_compatibilidad()  # Incluye verificación efectiva de .env.pruebas.
+    lock_compatibilidad()  # Incluye verificación de la identidad PostgreSQL vigente.
     with connection.cursor() as cursor:
         cursor.execute('SELECT pg_advisory_xact_lock(%s,%s)', [74205, 1])
 

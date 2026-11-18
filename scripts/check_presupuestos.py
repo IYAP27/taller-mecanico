@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Diagnóstico, presupuestos y decisiones sobre .env.pruebas; fixtures ficticias."""
+"""Diagnóstico, presupuestos y decisiones sobre PostgreSQL aislado; fixtures ficticias."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import json

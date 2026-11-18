@@ -7,14 +7,14 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
-from check_demo_config import demo_env
+from check_cloud_config import test_environment
 
 ROOT=Path(__file__).resolve().parents[1]
 DOMAIN='taller-mecanico-etzt.onrender.com'
 
 
 def configuration():
-    values=demo_env()
+    values=test_environment()
     values.update(DEMO_DOMAIN='',RENDER_EXTERNAL_HOSTNAME=DOMAIN)
     return values
 

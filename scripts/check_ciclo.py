@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cierre/cancelación/entrega en pruebas, con fixtures propias y carreras reales."""
+"""Cierre/cancelación/entrega en regresión aislada, con fixtures propias y carreras reales."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from decimal import Decimal
@@ -259,7 +259,7 @@ def main():
             strict=APIClient(enforce_csrf_checks=True,HTTP_HOST='localhost');strict.force_login(self.actor);self.assertEqual(strict.post('/api/ciclo-ordenes/',payload(self.orders[1],'terminar'),format='json').status_code,403)
             self.client=client_for(self.actor)
             with override_settings(RECEPCIONES_ENABLED=False):self.assertEqual(self.op('cancelar',order=self.orders[1]).status_code,403)
-            with override_settings(RECEPCIONES_ORIGINAL_DATABASE=connection.settings_dict['NAME']):self.assertEqual(self.op('cancelar',order=self.orders[1]).status_code,403)
+            with override_settings(TALLER_DEMO_ID=str(uuid.uuid4())):self.assertEqual(self.op('cancelar',order=self.orders[1]).status_code,403)
 
     @contextmanager
     def committed(inside=False,charged=False,authorized=False):

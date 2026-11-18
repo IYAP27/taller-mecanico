@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ejecución autorizada, idempotencia y stock en .env.pruebas; fixtures ficticias."""
+"""Ejecución autorizada, idempotencia y stock en PostgreSQL aislado; fixtures ficticias."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import json

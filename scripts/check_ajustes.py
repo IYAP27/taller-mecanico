@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Correcciones y devoluciones en .env.pruebas; fixtures ficticias y carreras reales."""
+"""Correcciones y devoluciones en PostgreSQL aislado; fixtures ficticias y carreras reales."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import json

@@ -18,13 +18,3 @@ def finish(client,order_id):
 def cancel(client,order_id):
     return client.post('/api/ciclo-ordenes/',{'id_orden':order_id,'tipo':'cancelar',
         'clave_operacion':str(uuid.uuid4()),'motivo':'Cancelación ficticia de regresión'},format='json')
-
-
-def finish_http(request,order_id):
-    code,data=request('GET',f'/api/ciclo-ordenes/?id_orden={order_id}')
-    assert code==200
-    return request('POST','/api/ciclo-ordenes/',{'id_orden':order_id,'tipo':'terminar',
-        'clave_operacion':str(uuid.uuid4()),'confirmar_pendientes':True,
-        'observacion':'Cierre ficticio HTTP de regresión',
-        'pendientes_sin_ejecutar':[{'id_partida':p['id_partida'],'cantidad':p['cantidad'],
-            'motivo':'Pendiente ficticio expresamente descartado'} for p in data['pendientes_autorizados']]})

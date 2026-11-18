@@ -3,6 +3,7 @@ import os
 import json
 from pathlib import Path
 import pwd
+import re
 import signal
 import subprocess
 import sys
@@ -14,6 +15,9 @@ def main():
     if not port.isdecimal() or not 1024 <= int(port) <= 65535 or int(port) == 8000:
         raise SystemExit('PORT debe estar entre 1024 y 65535 y ser distinto de 8000.')
     os.environ['PORT'] = port
+    revision = os.environ.get('RENDER_GIT_COMMIT', '')
+    if not re.fullmatch(r'[0-9a-fA-F]{40}', revision):
+        os.environ['RENDER_GIT_COMMIT'] = 'local'
     # Los diarios viven en PostgreSQL; este directorio es temporal y prescindible.
     journal = Path('/tmp/taller-recepciones')
     if journal.parent.is_symlink() or journal.is_symlink():

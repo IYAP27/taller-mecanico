@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Áreas y ubicaciones en .env.pruebas: fixtures ficticias y carreras reales."""
+"""Áreas y ubicaciones en PostgreSQL aislado: fixtures ficticias y carreras reales."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from io import BytesIO
@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 import uuid
 
-from test_db_guard import test_configuration, verify_destination
+from test_db_guard import test_configuration, verify_destination, reset_fixture_database
 from ciclo_test_helpers import finish,cancel
 
 
@@ -64,18 +64,17 @@ def main():
     class AreaTests(unittest.TestCase):
         def setUp(self):
             verify_destination(connection)
-            self.atomic = transaction.atomic(); self.atomic.__enter__()
             self.addCleanup(self.rollback)
             self.tmp = TemporaryDirectory(prefix="taller-areas-"); self.addCleanup(self.tmp.cleanup)
             root = Path(self.tmp.name)/"media"
-            aliases = dict(settings.STORAGES); aliases["recepciones"]={"BACKEND":"taller.recepcion_storage.PrivateReceptionStorage"}
+            aliases = dict(settings.STORAGES); aliases["recepciones"]={"BACKEND":"storage_test_double.PrivateReceptionStorage"}
             override = override_settings(RECEPCIONES_PRIVATE_ROOT=root,RECEPCIONES_OPERATIONS_ROOT=root/"operations",STORAGES=aliases)
             override.enable(); self.addCleanup(override.disable)
             self.user,self.customer,self.vehicles,self.orders,self.nonce = make_fixtures()
             self.client = APIClient(HTTP_HOST="localhost"); self.client.force_authenticate(user=self.user)
 
         def rollback(self):
-            transaction.set_rollback(True); self.atomic.__exit__(None,None,None)
+            reset_fixture_database()
 
         def request(self, method, path, data=None, format="json"):
             verify_destination(connection)

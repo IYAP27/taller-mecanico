@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integración real en .env.pruebas; filas ficticias con rollback y fotos en /tmp."""
+"""Integración real en PostgreSQL aislado; filas ficticias con rollback y fotos en /tmp."""
 from io import BytesIO, StringIO
 import json
 import logging
@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from test_db_guard import test_configuration, verify_destination
+from test_db_guard import test_configuration, verify_destination, reset_fixture_database
 
 
 def main():
@@ -30,8 +30,8 @@ def main():
     from django.core.signals import request_finished
     from django.test import override_settings
     from rest_framework.test import APIClient
-    from taller.models import Clientes, Vehiculos, Mecanicos, Ordenestrabajo, Recepciones, FotosRecepcion
-    from taller.recepcion_files import recover_journal
+    from taller.models import Clientes, Vehiculos, Mecanicos, Ordenestrabajo, Recepciones, FotosRecepcion, OperacionesArchivosRecepcion
+    from taller.recepcion_journal_db import recover as recover_journal, DatabaseJournal
     from taller.ubicacion_service import register_movement
     from taller.recepcion_uploads import MAX_BYTES
 
@@ -73,14 +73,12 @@ def main():
     class ReceptionTests(unittest.TestCase):
         def setUp(self):
             verify_destination(connection)
-            self.atomic = transaction.atomic()
-            self.atomic.__enter__()
             self.addCleanup(self.rollback)
             self.tmp = TemporaryDirectory(prefix="taller-recepcion-")
             self.addCleanup(self.tmp.cleanup)
             self.root = Path(self.tmp.name) / "media"
             aliases = dict(settings.STORAGES)
-            aliases["recepciones"] = {"BACKEND":"taller.recepcion_storage.PrivateReceptionStorage"}
+            aliases["recepciones"] = {"BACKEND":"storage_test_double.PrivateReceptionStorage"}
             self.override = override_settings(
                 RECEPCIONES_PRIVATE_ROOT=self.root,
                 RECEPCIONES_OPERATIONS_ROOT=self.root / "operations", STORAGES=aliases,
@@ -99,8 +97,7 @@ def main():
             self.payload = {"id_vehiculo":self.vehicle.pk,"entregado_por":"Persona Ficticia","motivo":"Falla ficticia de prueba","kilometraje":12345,"combustible":"1/2"}
 
         def rollback(self):
-            transaction.set_rollback(True)
-            self.atomic.__exit__(None,None,None)
+            reset_fixture_database()
 
         def request(self, method, url, data=None, format="json"):
             verify_destination(connection)
@@ -237,7 +234,7 @@ def main():
             storage = storages["recepciones"]
             real_save = storage.save
             def inspect_lock(name, content, *args, **kwargs):
-                record = json.loads(next((self.root/"operations").glob("*.json")).read_text())
+                record = {"lock":OperacionesArchivosRecepcion.objects.get().bloqueo}
                 with psycopg.connect(dbname=expected,user=cfg["USER"],password=cfg["PASSWORD"],host=cfg["HOST"],port=cfg["PORT"],connect_timeout=5,options="-c default_transaction_read_only=on") as other:
                     verify_destination(other)
                     with other.cursor() as cursor:
@@ -308,7 +305,7 @@ def main():
                 response = self.request("post","/api/recepciones/",{**self.payload,"fotos":[photo()]},"multipart")
             self.assertEqual(response.status_code,503)
             self.assertEqual(self.counts(),before)
-            self.assertEqual(len(list((self.root/"operations").glob("*.json"))),1)
+            self.assertEqual(OperacionesArchivosRecepcion.objects.count(),1)
             call_command("cleanup_recepcion_files",stdout=StringIO())
             self.assertEqual(self.file_paths(),[])
             self.assertEqual(list((self.root/"operations").glob("*.json")),[])
@@ -316,7 +313,7 @@ def main():
         def test_recuperacion_conserva_archivos_confirmados(self):
             with patch("taller.recepciones.clear_journal"):
                 data = self.create([photo()])
-            journal = next((self.root/"operations").glob("*.json"))
+            journal = DatabaseJournal(OperacionesArchivosRecepcion.objects.get().pk)
             self.assertTrue(recover_journal(journal))
             self.assertEqual(len(self.file_paths()),1)
             response = self.request("get",data["fotos"][0]["contenido_url"])
@@ -326,14 +323,13 @@ def main():
         def test_diario_de_otra_base_no_elimina_archivos(self):
             with patch("taller.recepciones.clear_journal"):
                 self.create([photo()])
-            journal = next((self.root/"operations").glob("*.json"))
-            record = json.loads(journal.read_text())
-            record["database"] = "taller_pruebas_otra_base"
-            journal.write_text(json.dumps(record))
+            journal = DatabaseJournal(OperacionesArchivosRecepcion.objects.get().pk)
+            import uuid
+            OperacionesArchivosRecepcion.objects.filter(pk=journal.operation).update(entorno=uuid.uuid4())
             with self.assertRaises(ValueError):
                 recover_journal(journal)
             self.assertEqual(len(self.file_paths()),1)
-            self.assertTrue(journal.exists())
+            self.assertTrue(OperacionesArchivosRecepcion.objects.filter(pk=journal.operation).exists())
 
         def test_rutas_fuera_del_directorio_no_se_leen_ni_escriben(self):
             storage = storages["recepciones"]

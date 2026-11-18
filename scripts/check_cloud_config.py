@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'backend'))
 
 
-def demo_env():
+def test_environment():
     return {'TALLER_DEMO_ENABLED': 'true', 'TALLER_DEMO_ID': str(uuid.uuid4()),
             'DJANGO_SECRET_KEY': secrets.token_urlsafe(64), 'DEMO_DOMAIN': 'demo.example.invalid',
             'DEMO_DB_HOST': 'database.example.invalid', 'DEMO_DB_NAME': 'postgres', 'DEMO_DB_PORT': '5432',
@@ -26,7 +26,7 @@ def demo_env():
 
 
 def main():
-    os.environ.update(demo_env())
+    os.environ.update(test_environment())
     import django
     django.setup()
     from django.conf import settings

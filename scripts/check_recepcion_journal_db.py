@@ -9,35 +9,21 @@ import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 import uuid
-from check_demo_config import demo_env
+from check_cloud_config import test_environment
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    cluster = Path(os.environ.get('PG_CLUSTER_CONF_ROOT', '/no-temporal')).resolve()
-    assert str(cluster).startswith('/tmp/pg_virtualenv.') and cluster.exists()
-    pg = {key: os.environ[key] for key in ['PGHOST','PGPORT','PGUSER','PGPASSWORD','PGDATABASE']}
-    os.environ.update(demo_env())
-    sys.path.insert(0,str(ROOT/'backend'))
-    from config import settings_demo
+    from test_db_guard import test_configuration
+    test_configuration()
     from django.conf import settings
-    values = {key:getattr(settings_demo,key) for key in dir(settings_demo) if key.isupper()}
-    values['DATABASES']=copy.deepcopy(values['DATABASES'])
-    values['DATABASES']['default'].update(NAME=pg['PGDATABASE'],HOST=pg['PGHOST'],PORT=pg['PGPORT'],USER=pg['PGUSER'],PASSWORD=pg['PGPASSWORD'])
-    values['DATABASES']['default']['OPTIONS']['sslmode']='prefer'
-    values['RECEPCIONES_JOURNAL_DATABASE']=True
+    from django.db import connection, transaction
+    from django.core.files.storage import storages
+    from django.core.exceptions import SuspiciousFileOperation
+    from taller.models import OperacionesArchivosRecepcion
+    from taller.recepcion_journal_db import create, recover, DatabaseJournal
     with TemporaryDirectory(prefix='taller-journal-') as directory:
-        values.update(RECEPCIONES_PRIVATE_ROOT=Path(directory),RECEPCIONES_OPERATIONS_ROOT=Path(directory)/'operations')
-        settings.configure(**values)
-        import django;django.setup()
-        from django.core.management import call_command
-        from django.core.exceptions import SuspiciousFileOperation
-        from django.core.files.storage import storages
-        from django.db import connection,transaction
-        from taller.models import OperacionesArchivosRecepcion
-        from taller.recepcion_journal_db import create,recover,DatabaseJournal
-        call_command('bootstrap_demo',stdout=StringIO())
         key='recepciones/999/'+uuid.uuid4().hex+'.png'
         def create_locked():
             operation=uuid.uuid4();token=operation.int%2147483647

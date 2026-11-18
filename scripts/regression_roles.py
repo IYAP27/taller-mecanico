@@ -1,9 +1,9 @@
-"""Inicialización explícita de permisos y datos ficticios en una demo nueva."""
+"""Permisos base exclusivamente para la base aislada de regresión."""
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.auth.management import create_permissions
 from django.apps import apps
-from .models import Recepciones
+from taller.models import Recepciones
 
 
 def setup_roles():

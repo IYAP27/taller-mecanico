@@ -10,6 +10,7 @@
     }
     header {
         -Server
+        X-Taller-Revision {$RENDER_GIT_COMMIT}
         X-Content-Type-Options nosniff
         Referrer-Policy same-origin
         X-Frame-Options DENY

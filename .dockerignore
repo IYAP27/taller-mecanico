@@ -40,3 +40,9 @@ privado
 **/accesos-demo*.json
 **/*.p12
 **/*.pfx
+
+backend/config/settings_test.py
+backend/config/settings_development.py
+scripts/
+frontend/tests/
+database/
