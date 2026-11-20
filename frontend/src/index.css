@@ -211,3 +211,13 @@ button:disabled, button[type="submit"]:disabled, button.boton-primario:disabled 
 /* Mantener legibles las celdas; el desplazamiento horizontal pertenece a la tabla. */
 .tabla-listado th, .tabla-listado td { min-width: 140px; }
 .tabla-listado th:first-child, .tabla-listado td:first-child { min-width: 72px; }
+
+/* La ayuda queda fuera de la fila para alinear las superficies de control. */
+.listado-herramientas { align-items: end; }
+.listado-herramientas > .listado-busqueda { flex: 3 1 300px; }
+.listado-herramientas > .listado-tamano { flex: 0 0 175px; }
+.listado-herramientas input, .listado-herramientas select, .listado-herramientas > button { height: 48px; margin-bottom: 0; }
+.controles-listado > small { display: block; margin-top: 8px; }
+@media (max-width: 600px) {
+  .listado-herramientas > .listado-busqueda, .listado-herramientas > .listado-tamano { flex: 1 1 100%; }
+}

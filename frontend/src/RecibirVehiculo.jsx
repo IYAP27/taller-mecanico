@@ -1,3 +1,5 @@
+import SeleccionClienteVehiculo from './SeleccionClienteVehiculo'
+import Clientes from './Clientes'
 import { useEffect, useRef, useState } from 'react'
 import Vehiculos from './Vehiculos'
 import useEnfocarPanel from './useEnfocarPanel.js'
@@ -9,6 +11,9 @@ const INICIAL = {
 
 export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuardada, onVehiculoCreado, cita = null }) {
   const encabezado = useEnfocarPanel('recepcion')
+  const [cliente, setCliente] = useState(cita ? String(vehiculos.find(v => v.id_vehiculo === cita.id_vehiculo)?.id_cliente || '') : '')
+  const [clientesNuevos, setClientesNuevos] = useState([])
+  const [mostrarCliente, setMostrarCliente] = useState(false)
   const [mostrarVehiculo, setMostrarVehiculo] = useState(false)
   const [vehiculosNuevos, setVehiculosNuevos] = useState([])
   const [mensaje, setMensaje] = useState('')
@@ -23,7 +28,7 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
   const urls = useRef(new Set())
   const selectorVehiculo = useRef(null)
   const listaVehiculos = [...new Map([...vehiculos, ...vehiculosNuevos].map((v) => [v.id_vehiculo, v])).values()]
-  const vehiculo = listaVehiculos.find((item) => String(item.id_vehiculo) === datos.id_vehiculo)
+
 
   useEffect(() => {
     const activas = urls.current
@@ -82,6 +87,7 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
     try {
       const sesion = await solicitar('/api/auth/sesion/')
       const body = new FormData()
+      if (cliente) body.append('id_cliente', cliente)
       Object.entries(datos).forEach(([campo, value]) => {
         if (campo !== 'id_area' || value !== '') body.append(campo, value.trim())
       })
@@ -101,11 +107,11 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
 
   return (
     <section aria-labelledby="titulo-recepcion">
-      <div hidden={mostrarVehiculo}>
+      <div hidden={mostrarVehiculo || mostrarCliente}>
       <h2 id="titulo-recepcion" ref={encabezado} tabIndex={-1} className="destino-panel">Recibir vehículo</h2>
       {cita && <p className="presupuesto-aviso">Cita {cita.folio} · {cita.cliente_nombre} · {cita.vehiculo_placas}<br />Motivo agendado: {cita.motivo}. Documenta el motivo real de ingreso abajo.</p>}
       <p>Se creará una orden pendiente. Puedes asignar el mecánico después.</p>
-      {!cita && <div className="acciones-formulario"><button type="button" disabled={ocupado} onClick={() => setMostrarVehiculo(true)}>Registrar vehículo</button></div>}
+      {!cita && <div className="acciones-formulario"><button type="button" disabled={ocupado} onClick={() => setMostrarVehiculo(true)}>Registrar vehículo</button><button type="button" disabled={ocupado} onClick={() => setMostrarCliente(true)}>Nuevo cliente</button></div>}
       {mensaje && <p role="status">{mensaje}</p>}
       {error && <p role="alert">{error}</p>}
       {cargaAreas.estado === 'error' && <><p role="alert">No se pudieron cargar las áreas. {cargaAreas.error}</p><button type="button" disabled={ocupado} onClick={actualizarAreas}>Reintentar áreas</button></>}
@@ -116,14 +122,10 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
           <legend>Datos de ingreso</legend>
           <fieldset>
             <legend>Vehículo y entrega</legend>
-            <p>
-              <label htmlFor="recepcion-vehiculo">Vehículo</label>
-              <select ref={selectorVehiculo} disabled={Boolean(cita)} id="recepcion-vehiculo" name="id_vehiculo" value={datos.id_vehiculo} onChange={cambiar} required>
-                <option value="">Selecciona un vehículo existente</option>
-                {listaVehiculos.map((item) => <option key={item.id_vehiculo} value={item.id_vehiculo}>{item.placas} — {item.marca} {item.modelo}</option>)}
-              </select>
-            </p>
-            <p><span className="etiqueta-recepcion">Cliente</span><strong>{vehiculo?.cliente_nombre || 'Selecciona un vehículo'}</strong></p>
+            <SeleccionClienteVehiculo solicitar={solicitar} vehiculos={listaVehiculos} cliente={cliente} vehiculo={datos.id_vehiculo}
+              prefijo="recepcion" bloqueado={Boolean(cita)} selectorRef={selectorVehiculo} clientesNuevos={clientesNuevos}
+              onCliente={id => { setCliente(id); setDatos(a => ({ ...a, id_vehiculo: '' })) }}
+              onVehiculo={id => setDatos(a => ({ ...a, id_vehiculo: id }))} />
             <p><label htmlFor="recepcion-area">Área de ingreso (opcional)</label><select id="recepcion-area" name="id_area" value={datos.id_area} onChange={cambiar}>
               <option value="">Sin área asignada</option>
               {datos.id_area && !areas.some((area) => String(area.id_area) === datos.id_area) && <option value={datos.id_area} disabled>Área seleccionada no disponible</option>}
@@ -190,9 +192,13 @@ export default function RecibirVehiculo({ vehiculos, solicitar, onCerrar, onGuar
         </fieldset>
       </form>
       </div>
-      {mostrarVehiculo && <div className="alta-contextual"><Vehiculos solicitar={solicitar} soloAlta
+      {mostrarCliente && <Clientes solicitar={solicitar} soloAlta onCancelar={() => setMostrarCliente(false)} onGuardado={nuevo => {
+        setClientesNuevos(a => [...a, nuevo]); setCliente(String(nuevo.id_cliente)); setDatos(a => ({ ...a, id_vehiculo: '' })); setMostrarCliente(false)
+      }} />}
+      {mostrarVehiculo && <div className="alta-contextual"><Vehiculos solicitar={solicitar} soloAlta clienteInicial={cliente}
         onCancelar={() => { setMostrarVehiculo(false); requestAnimationFrame(() => selectorVehiculo.current?.focus()) }}
         onGuardado={(nuevo) => {
+          setCliente(String(nuevo.id_cliente))
           setVehiculosNuevos((actual) => [...actual.filter((v) => v.id_vehiculo !== nuevo.id_vehiculo), nuevo])
           setDatos((actual) => ({ ...actual, id_vehiculo: String(nuevo.id_vehiculo) }))
           onVehiculoCreado?.(nuevo)

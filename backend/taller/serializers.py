@@ -430,6 +430,8 @@ class DetalleCompraSerializer(serializers.ModelSerializer):
         ]
 
 class CitaSerializer(serializers.ModelSerializer):
+    id_cliente = serializers.PrimaryKeyRelatedField(queryset=Clientes.objects.all(), required=False, write_only=True)
+
     id_vehiculo = serializers.PrimaryKeyRelatedField(
         queryset=Vehiculos.objects.all(),
     )
@@ -476,6 +478,10 @@ class CitaSerializer(serializers.ModelSerializer):
         return ''
 
     def validate(self, attrs):
+        cliente = attrs.pop('id_cliente', None)
+        vehiculo = attrs.get('id_vehiculo') or getattr(self.instance, 'id_vehiculo', None)
+        if cliente and vehiculo and vehiculo.id_cliente_id != cliente.pk:
+            raise serializers.ValidationError({'id_cliente': 'El vehículo no pertenece al cliente seleccionado.'})
         if 'estado' in self.initial_data:
             raise serializers.ValidationError({'estado':'El estado inicial es automático y el avance proviene de la orden. Usa Cancelar cita para cancelar.'})
         return attrs
@@ -483,7 +489,7 @@ class CitaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Citas
         fields = [
-            "id_cita", "folio", "estado_original", "recibible", "aviso", "orden_id", "recepcion_id",
+            "id_cliente", "id_cita", "folio", "estado_original", "recibible", "aviso", "orden_id", "recepcion_id",
             "id_vehiculo",
             "vehiculo_placas",
             "cliente_nombre",

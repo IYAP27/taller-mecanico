@@ -30,6 +30,15 @@ def main():
             return {'id_vehiculo':self.car.pk,'entregado_por':'Persona Ficticia','motivo':'ETAPA3 falla al ingresar','kilometraje':10,'combustible':'1/2',**({'id_cita':cita['id_cita'],'clave_operacion':str(uuid.uuid4())} if cita else {}),**extra}
         def post(self,data):return self.api.post('/api/recepciones/',data,format='multipart')
         def state(self,c):return self.api.get(f"/api/citas/{c['id_cita']}/").json()['estado']
+        def test_cliente_vehiculo_coinciden(self):
+            otro=Clientes.objects.create(nombre='OTRO CLIENTE FICTICIO',telefono='NO CONTACTAR')
+            for cid,expected in [(otro.pk,400),(self.car.id_cliente_id,201)]:
+                r=self.api.post('/api/citas/',{'id_cliente':cid,'id_vehiculo':self.car.pk,'fecha':'2026-11-19','horario':'09:00','motivo':'Correspondencia ficticia'},format='json')
+                self.assertEqual(r.status_code,expected,r.data)
+                self.assertEqual(self.post(self.recep(id_cliente=cid)).status_code,expected)
+            cita=self.cita()
+            self.assertEqual(self.api.patch(f"/api/citas/{cita['id_cita']}/",{'id_cliente':otro.pk},format='json').status_code,400)
+
         def test_folio_creacion_historia_y_permisos(self):
             c=self.cita();self.assertTrue(c['folio'].startswith('CIT-'));self.assertEqual(c['estado'],'Nueva')
             self.assertEqual(self.api.patch(f"/api/citas/{c['id_cita']}/",{'motivo':'Nueva agenda ficticia','fecha':'2026-11-20'},format='json').status_code,200)

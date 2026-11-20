@@ -12,20 +12,21 @@ export default function ControlesListado({ listado, cargando, ocupado = false, o
   }
   return <div className="controles-listado" aria-label="Búsqueda y páginas del listado">
     <div className="listado-herramientas">
-      <p><label htmlFor={`${id}-buscar`}>Buscar en este módulo</label>
+      <p className="listado-busqueda"><label htmlFor={`${id}-buscar`}>Buscar en este módulo</label>
         <input id={`${id}-buscar`} type="search" value={listado.busqueda} onChange={(e) => listado.buscar(e.target.value)} aria-describedby={`${id}-ayuda`} />
-        <small id={`${id}-ayuda`}>{listado.configuracion.ayuda}. Se busca en todos los registros accesibles.</small></p>
+</p>
       {listado.configuracion.filtros?.map(({ campo, etiqueta, valores }) => <p key={campo}>
         <label htmlFor={`${id}-${campo}`}>{etiqueta}</label>
         <select id={`${id}-${campo}`} value={listado.filtros[campo] || ''} onChange={(e) => listado.filtrar(campo,e.target.value)}>
           <option value="">Todos</option>{valores.map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}
         </select>
       </p>)}
-      <p><label htmlFor={`${id}-tamano`}>Registros por página</label><select id={`${id}-tamano`} value={listado.tamano} onChange={(e) => listado.cambiarTamano(e.target.value)}>
+      <p className="listado-tamano"><label htmlFor={`${id}-tamano`}>Registros por página</label><select id={`${id}-tamano`} value={listado.tamano} onChange={(e) => listado.cambiarTamano(e.target.value)}>
         {[10,25,50].map((n) => <option key={n} value={n}>{n}</option>)}
       </select></p>
       <button type="button" disabled={cargando || ocupado} onClick={actualizar}>{cargando ? 'Actualizando…' : 'Actualizar listado'}</button>
     </div>
+    <small id={`${id}-ayuda`}>{listado.configuracion.ayuda}. Se busca en todos los registros accesibles.</small>
     {cargando && <p role="status">Consultando listado…</p>}
     {error && <p role="alert">No se pudo actualizar el listado. {error}</p>}
     {!cargando && !error && <nav className="listado-paginas" aria-label="Páginas del listado">

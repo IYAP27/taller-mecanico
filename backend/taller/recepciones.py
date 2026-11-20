@@ -21,7 +21,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Recepciones, FotosRecepcion, Vehiculos, Ordenestrabajo, AreasTaller, Citas, EventosCita
+from .models import Recepciones, FotosRecepcion, Vehiculos, Ordenestrabajo, AreasTaller, Citas, EventosCita, Clientes
 from .ubicacion_service import register_movement
 from .recepcion_files import prepare_photo, create_journal, clear_journal, compensate
 from .recepcion_permissions import CanAddReception, CanViewReception, verify_test_database
@@ -32,6 +32,14 @@ logger = logging.getLogger(__name__)
 
 
 class ReceptionCreateSerializer(serializers.Serializer):
+    id_cliente = serializers.PrimaryKeyRelatedField(queryset=Clientes.objects.all(), required=False)
+
+    def validate(self, attrs):
+        cliente = attrs.pop('id_cliente', None)
+        if cliente and attrs['id_vehiculo'].id_cliente_id != cliente.pk:
+            raise serializers.ValidationError({'id_cliente': 'El vehículo no pertenece al cliente seleccionado.'})
+        return attrs
+
     id_cita = serializers.PrimaryKeyRelatedField(queryset=Citas.objects.all(), required=False, allow_null=True)
     clave_operacion = serializers.UUIDField(required=False)
     id_vehiculo = serializers.PrimaryKeyRelatedField(queryset=Vehiculos.objects.all())

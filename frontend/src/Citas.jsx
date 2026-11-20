@@ -1,3 +1,4 @@
+import SeleccionClienteVehiculo from './SeleccionClienteVehiculo'
 import useEnfocarPanel from './useEnfocarPanel.js'
 import RecibirVehiculo from './RecibirVehiculo'
 import DetalleCita from './DetalleCita'
@@ -27,6 +28,7 @@ function datosIniciales() {
 export default function Citas({ solicitar, sesion, onAbrirOrden }) {
   const panel = usePanelRegistro()
   const { referenciarDisparador } = panel
+  const [cliente, setCliente] = useState('')
   const [recibir, setRecibir] = useState(null)
   const [detalle, setDetalle] = useState(null)
   const [cancelar, setCancelar] = useState(null)
@@ -79,6 +81,7 @@ export default function Citas({ solicitar, sesion, onAbrirOrden }) {
     panel.cerrar()
     setDatos(datosIniciales())
     setIdEdicion(null)
+    setCliente('')
   }
 
   function recargar() {
@@ -92,6 +95,7 @@ export default function Citas({ solicitar, sesion, onAbrirOrden }) {
     setError('')
     setMensaje('')
     setIdEdicion(cita.id_cita)
+    setCliente(String(vehiculos.find(v => v.id_vehiculo === cita.id_vehiculo)?.id_cliente || ''))
     setDatos({
       id_vehiculo: String(cita.id_vehiculo),
       fecha: cita.fecha,
@@ -130,6 +134,7 @@ export default function Citas({ solicitar, sesion, onAbrirOrden }) {
           },
           body: JSON.stringify({
             id_vehiculo: Number(datos.id_vehiculo),
+            id_cliente: Number(cliente),
             fecha: datos.fecha,
             horario: datos.horario,
             motivo: datos.motivo.trim(),
@@ -187,27 +192,9 @@ export default function Citas({ solicitar, sesion, onAbrirOrden }) {
             {idEdicion === null ? 'Nueva cita' : `Editar cita #${idEdicion}`}
           </legend>
 
-          <p>
-            <label htmlFor="cita-vehiculo">Vehículo</label>
-            <select
-              id="cita-vehiculo"
-              name="id_vehiculo"
-              value={datos.id_vehiculo}
-              onChange={cambiar}
-              required
-            >
-              <option value="">Selecciona un vehículo</option>
-
-              {vehiculos.map((vehiculo) => (
-                <option
-                  key={vehiculo.id_vehiculo}
-                  value={vehiculo.id_vehiculo}
-                >
-                  {vehiculo.placas} — {vehiculo.cliente_nombre}
-                </option>
-              ))}
-            </select>
-          </p>
+          <SeleccionClienteVehiculo solicitar={solicitar} vehiculos={vehiculos} cliente={cliente} vehiculo={datos.id_vehiculo} prefijo="cita"
+            onCliente={id => { setCliente(id); setDatos(a => ({ ...a, id_vehiculo: '' })) }}
+            onVehiculo={id => setDatos(a => ({ ...a, id_vehiculo: id }))} />
 
           <p>
             <label htmlFor="cita-fecha">Fecha</label>

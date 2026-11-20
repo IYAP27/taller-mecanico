@@ -23,14 +23,14 @@ const CAMPOS = [
   { nombre: 'motorizacion', etiqueta: 'Motorización (opcional)', maximo: 100 },
 ]
 
-export default function Vehiculos({ solicitar, soloAlta = false, onGuardado, onCancelar }) {
+export default function Vehiculos({ solicitar, soloAlta = false, onGuardado, onCancelar, clienteInicial = '' }) {
   const selectorCliente = useRef(null)
   const panel = usePanelRegistro(soloAlta)
   const { referenciarDisparador } = panel
   const [mostrarCliente, setMostrarCliente] = useState(false)
   const [vehiculos, setVehiculos] = useState([])
   const [clientes, setClientes] = useState([])
-  const [datos, setDatos] = useState({ ...VACIO })
+  const [datos, setDatos] = useState({ ...VACIO, id_cliente: String(clienteInicial) })
   const [id, setId] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [ocupado, setOcupado] = useState(false)
