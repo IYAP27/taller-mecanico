@@ -1,3 +1,7 @@
+import ControlesListado from './ControlesListado'
+import useListado from './useListado.js'
+import FormularioRegistro from './FormularioRegistro'
+import usePanelRegistro from './usePanelRegistro.js'
 import DetalleCompra from './DetalleCompra'
 import { useEffect, useState } from 'react'
 
@@ -17,6 +21,8 @@ function datosIniciales() {
 }
 
 export default function Compras({ solicitar }) {
+  const panel = usePanelRegistro()
+  const { referenciarDisparador } = panel
   const [compras, setCompras] = useState([])
   const [proveedores, setProveedores] = useState([])
   const [datos, setDatos] = useState(datosIniciales)
@@ -27,6 +33,10 @@ export default function Compras({ solicitar }) {
   const [mensaje, setMensaje] = useState('')
   const [revision, setRevision] = useState(0)
   const [compraDetalle, setCompraDetalle] = useState(null)  
+  const [aperturaDetalle, setAperturaDetalle] = useState(0)
+
+  const listado = useListado(compras, 'compras')
+  const [errorListado, setErrorListado] = useState('')
 
   useEffect(() => {
     let activo = true
@@ -36,12 +46,13 @@ export default function Compras({ solicitar }) {
       solicitar('/api/proveedores/'),
     ])
       .then(([listaCompras, listaProveedores]) => {
+        if (activo) setErrorListado('')
         if (!activo) return
         setCompras(listaCompras)
         setProveedores(listaProveedores)
       })
       .catch((err) => {
-        if (activo) setError(err.message)
+        if (activo) setErrorListado(err.message)
       })
       .finally(() => {
         if (activo) setCargando(false)
@@ -58,16 +69,19 @@ export default function Compras({ solicitar }) {
   }
 
   function limpiar() {
+    panel.cerrar()
     setDatos(datosIniciales())
     setIdEdicion(null)
   }
 
   function recargar() {
+    setErrorListado('')
     setCargando(true)
     setRevision((actual) => actual + 1)
   }
 
   function editar(compra) {
+    panel.abrir()
     setError('')
     setMensaje('')
     setIdEdicion(compra.id_compra)
@@ -76,6 +90,19 @@ export default function Compras({ solicitar }) {
       fecha: compra.fecha,
       referencia: compra.referencia,
     })
+  }
+
+  function nuevo() {
+    limpiar()
+    setError('')
+    setMensaje('')
+    panel.abrir()
+  }
+
+  function cancelar() {
+    limpiar()
+    setError('')
+    setMensaje('')
   }
 
   async function guardar(evento) {
@@ -163,97 +190,95 @@ export default function Compras({ solicitar }) {
 
   return (
     <section>
-      {error && <p role="alert">{error}</p>}
+      {error && !panel.abierto && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
       {cargando && <p>Cargando compras…</p>}
 
-      {!cargando && proveedores.length === 0 && (
+      {!cargando && !errorListado && proveedores.length === 0 && (
         <p>Primero registra un proveedor para crear una compra.</p>
       )}
 
-      <form onSubmit={guardar}>
-        <fieldset disabled={bloqueado || proveedores.length === 0}>
-          <legend>
-            {idEdicion === null
-              ? 'Nueva compra'
-              : `Editar compra #${idEdicion}`}
-          </legend>
+      <div className="acciones-formulario"><button type="button" ref={referenciarDisparador} aria-expanded={panel.abierto} aria-controls={panel.id}
+        disabled={ocupado || cargando} onClick={nuevo}>Nueva compra</button></div>
+      <FormularioRegistro panel={panel} titulo={idEdicion === null ? 'Nueva compra' : `Editar compra #${idEdicion}`}>
+        {error && <p role="alert">{error}</p>}
+        <form onSubmit={guardar}>
+          <fieldset disabled={bloqueado || proveedores.length === 0}>
+            <legend className="solo-lectores">
+              {idEdicion === null
+                ? 'Nueva compra'
+                : `Editar compra #${idEdicion}`}
+            </legend>
 
-          <p>
-            <label htmlFor="compra-proveedor">Proveedor</label>
-            <select
-              id="compra-proveedor"
-              name="id_proveedor"
-              value={datos.id_proveedor}
-              onChange={cambiar}
-              required
-            >
-              <option value="">Selecciona un proveedor</option>
+            <p>
+              <label htmlFor="compra-proveedor">Proveedor</label>
+              <select
+                id="compra-proveedor"
+                name="id_proveedor"
+                value={datos.id_proveedor}
+                onChange={cambiar}
+                required
+              >
+                <option value="">Selecciona un proveedor</option>
 
-              {proveedores.map((proveedor) => (
-                <option
-                  key={proveedor.id_proveedor}
-                  value={proveedor.id_proveedor}
-                >
-                  {proveedor.nombre} — ID {proveedor.id_proveedor}
-                </option>
-              ))}
-            </select>
-          </p>
+                {proveedores.map((proveedor) => (
+                  <option
+                    key={proveedor.id_proveedor}
+                    value={proveedor.id_proveedor}
+                  >
+                    {proveedor.nombre} — ID {proveedor.id_proveedor}
+                  </option>
+                ))}
+              </select>
+            </p>
 
-          <p>
-            <label htmlFor="compra-fecha">Fecha</label>
-            <input
-              id="compra-fecha"
-              name="fecha"
-              type="date"
-              value={datos.fecha}
-              onChange={cambiar}
-              required
-            />
-          </p>
+            <p>
+              <label htmlFor="compra-fecha">Fecha</label>
+              <input
+                id="compra-fecha"
+                name="fecha"
+                type="date"
+                value={datos.fecha}
+                onChange={cambiar}
+                required
+              />
+            </p>
 
-          <p>
-            <label htmlFor="compra-referencia">Referencia</label>
-            <input
-              id="compra-referencia"
-              name="referencia"
-              value={datos.referencia}
-              onChange={cambiar}
-              maxLength={80}
-              required
-            />
-          </p>
+            <p>
+              <label htmlFor="compra-referencia">Referencia</label>
+              <input
+                id="compra-referencia"
+                name="referencia"
+                value={datos.referencia}
+                onChange={cambiar}
+                maxLength={80}
+                required
+              />
+            </p>
 
-          <button type="submit">
-            {ocupado
-              ? 'Procesando…'
-              : idEdicion === null
-                ? 'Registrar'
-                : 'Guardar cambios'}
-          </button>
-
-          {idEdicion !== null && (
-            <button
-              type="button"
-              onClick={() => {
-                limpiar()
-                setError('')
-                setMensaje('')
-              }}
-            >
-              Cancelar edición
+            <button type="submit">
+              {ocupado
+                ? 'Procesando…'
+                : idEdicion === null
+                  ? 'Registrar'
+                  : 'Guardar cambios'}
             </button>
-          )}
-        </fieldset>
-      </form>
 
-      {!cargando && compras.length === 0 && (
+            <button type="button" onClick={cancelar} disabled={ocupado}>
+              {idEdicion === null ? 'Cancelar' : 'Cancelar edición'}
+            </button>
+          </fieldset>
+        </form>
+      </FormularioRegistro>
+
+      <ControlesListado listado={listado} cargando={cargando} ocupado={ocupado} error={errorListado} onActualizar={recargar} />
+
+      {!cargando && !errorListado && compras.length === 0 && (
         <p>No hay compras registradas.</p>
       )}
 
-      {compras.length > 0 && (
-        <table>
+      {!cargando && !errorListado && compras.length > 0 && (
+        <table className="tabla-listado">
           <thead>
             <tr>
               <th scope="col">ID</th>
@@ -265,7 +290,7 @@ export default function Compras({ solicitar }) {
           </thead>
 
           <tbody>
-            {compras.map((compra) => (
+            {listado.registros.map((compra) => (
               <tr key={compra.id_compra}>
                 <td>{compra.id_compra}</td>
                 <td>{compra.fecha}</td>
@@ -283,7 +308,7 @@ export default function Compras({ solicitar }) {
                   <button
                     type="button"
                     disabled={bloqueado}
-                    onClick={() => setCompraDetalle(compra)}
+                    onClick={() => { setCompraDetalle(compra); setAperturaDetalle((n) => n + 1) }}
                   >
                     Ver refacciones
                   </button>{' '}
@@ -305,6 +330,7 @@ export default function Compras({ solicitar }) {
         <DetalleCompra
             key={compraDetalle.id_compra}
             compra={compraDetalle}
+            apertura={aperturaDetalle}
             solicitar={solicitar}
             onCerrar={() => setCompraDetalle(null)}
         />

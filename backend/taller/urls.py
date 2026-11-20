@@ -1,3 +1,4 @@
+from .citas import CitasViewSet as CitaViewSet
 from .cobros import PagoViewSet, CobrosViewSet, AnulacionPagoViewSet, ReembolsoViewSet
 from django.urls import path
 from rest_framework.routers import DefaultRouter
@@ -29,7 +30,7 @@ from .views import (
     RefaccionOrdenViewSet,
     CompraViewSet,
     DetalleCompraViewSet,
-    CitaViewSet,
+
 )
 
 

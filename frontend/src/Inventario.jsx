@@ -1,3 +1,5 @@
+import ControlesListado from './ControlesListado'
+import useListado from './useListado.js'
 import { useEffect, useState } from 'react'
 import CompatibilidadRefaccion from './CompatibilidadRefaccion'
 
@@ -7,15 +9,19 @@ export default function Inventario({ solicitar }) {
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
 
+  const listado = useListado(refacciones, 'inventario')
+  const [errorListado, setErrorListado] = useState('')
+
   useEffect(() => {
     let activo = true
 
     solicitar('/api/refacciones/inventario/')
       .then((datos) => {
+        if (activo) setErrorListado('')
         if (activo) setRefacciones(datos)
       })
       .catch((err) => {
-        if (activo) setError(err.message)
+        if (activo) setErrorListado(err.message)
       })
       .finally(() => {
         if (activo) setCargando(false)
@@ -27,6 +33,7 @@ export default function Inventario({ solicitar }) {
   }, [solicitar, revision])
 
   function actualizar() {
+    setErrorListado('')
     setError('')
     setCargando(true)
     setRevision((actual) => actual + 1)
@@ -41,15 +48,7 @@ export default function Inventario({ solicitar }) {
 
   return (
     <section>
-      <header>
-        <button
-          type="button"
-          onClick={actualizar}
-          disabled={cargando}
-        >
-          {cargando ? 'Actualizando…' : 'Actualizar inventario'}
-        </button>
-      </header>
+      <ControlesListado listado={listado} cargando={cargando} ocupado={false} error={errorListado} onActualizar={actualizar} />
 
       <p>
         Disponible = unidades compradas menos unidades asignadas
@@ -59,12 +58,12 @@ export default function Inventario({ solicitar }) {
       {error && <p role="alert">{error}</p>}
       {cargando && <p role="status">Consultando existencias…</p>}
 
-      {!cargando && !error && refacciones.length === 0 && (
+      {!cargando && !errorListado && !error && refacciones.length === 0 && (
         <p>No hay refacciones registradas.</p>
       )}
 
-      {!cargando && !error && refacciones.length > 0 && (
-        <table>
+      {!cargando && !errorListado && !error && refacciones.length > 0 && (
+        <table className="tabla-listado">
           <thead>
             <tr>
               <th scope="col">Código</th>
@@ -82,7 +81,7 @@ export default function Inventario({ solicitar }) {
           </thead>
 
           <tbody>
-            {refacciones.map((refaccion) => (
+            {listado.registros.map((refaccion) => (
               <tr key={refaccion.id_refaccion}>
                 <td>{refaccion.codigo}</td>
                 <td>{refaccion.nombre}</td>

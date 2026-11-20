@@ -10,7 +10,7 @@ import uuid
 ROOT=Path(__file__).resolve().parents[1]
 SCRIPTS=['check_clientes.py','check_compatibilidad.py','check_recepciones.py','check_areas.py',
     'check_presupuestos.py','check_ejecucion.py','check_ajustes.py','check_cobros.py',
-    'check_ciclo.py','check_mecanico_orden.py','check_buscador.py','check_inicio.py','check_recepcion_journal_db.py']
+    'check_ciclo.py','check_mecanico_orden.py','check_buscador.py','check_inicio.py','check_recepcion_journal_db.py','check_citas.py','check_identificacion.py','check_completar_demo.py']
 
 if __name__=='__main__':
     cluster=Path(os.environ.get('PG_CLUSTER_CONF_ROOT','/no-cluster')).resolve()

@@ -25,7 +25,7 @@ export default function RecepcionOrden({ orden, solicitar, permisos, onCerrar, m
         <>
           <dl className="recepcion-datos">
             {[
-              ['Folio', recepcion.folio], ['Vehículo', recepcion.vehiculo_placas],
+              ['Cita vinculada', recepcion.cita_folio || 'Recepción directa sin cita'], ['Folio', recepcion.folio], ['Vehículo', recepcion.vehiculo_placas],
               ['Cliente', recepcion.cliente_nombre],
               ['Ingreso (Ciudad de México)', new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' }).format(new Date(recepcion.fecha_ingreso))],
               ['Recibió', recepcion.usuario_nombre], ['Entregó', recepcion.entregado_por],

@@ -7,6 +7,15 @@ from .models import AplicacionesRefaccion
 from .compatibilidad import normalizar
 
 class ClienteSerializer(serializers.ModelSerializer):
+    rfc = serializers.CharField(max_length=13, required=False, allow_blank=True, allow_null=True)
+
+    def validate_rfc(self, valor):
+        import re
+        valor = valor.strip().upper() if valor else None
+        if valor and not re.fullmatch(r'[A-ZÑ&]{3,4}[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[A-Z0-9]{3}', valor):
+            raise serializers.ValidationError('Escribe un RFC de persona física (13 caracteres) o moral (12) con formato válido. Validar formato no verifica inscripción ante el SAT.')
+        return valor
+
     correo = serializers.EmailField(
         max_length=120,
         required=False,
@@ -25,7 +34,7 @@ class ClienteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Clientes
         fields = [
-            "id_cliente", "nombre", "apellidos", "telefono",
+            "id_cliente", "nombre", "apellidos", "telefono", "rfc",
             "telefono_alternativo", "correo", "calle_numero", "colonia",
             "municipio", "estado", "codigo_postal",
         ]
@@ -79,7 +88,7 @@ class VehiculoSerializer(serializers.ModelSerializer):
             "marca",
             "modelo",
             "anio",
-            "motorizacion",
+            "motorizacion", "numero_serie_motor",
         ]
         read_only_fields = ["id_vehiculo"]
 
@@ -220,6 +229,7 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
 
+    cita_folio = serializers.CharField(source="recepcion.cita.folio", read_only=True, allow_null=True)
     recepcion_id = serializers.IntegerField(source="recepcion.id_recepcion", read_only=True, allow_null=True)
 
     def validate(self, attrs):
@@ -251,7 +261,7 @@ class OrdenTrabajoSerializer(serializers.ModelSerializer):
             "cliente_nombre",
             "id_mecanico",
             "mecanico_nombre",
-            "recepcion_id",
+            "recepcion_id", "cita_folio",
             "fecha",
             "motivo",
             "estado",
@@ -442,18 +452,38 @@ class CitaSerializer(serializers.ModelSerializer):
         },
     )
 
-    estado = serializers.ChoiceField(
-        choices=[
-            "Programada",
-            "Atendida",
-            "Cancelada",
-        ],
-    )
+    estado = serializers.SerializerMethodField()
+    estado_original = serializers.CharField(source='estado', read_only=True)
+    folio = serializers.CharField(read_only=True)
+    recepcion_id = serializers.IntegerField(source='recepcion.pk', read_only=True, allow_null=True)
+    orden_id = serializers.IntegerField(source='recepcion.id_orden_id', read_only=True, allow_null=True)
+    recibible = serializers.SerializerMethodField()
+    aviso = serializers.SerializerMethodField()
+
+    def get_estado(self, obj):
+        from .citas import avance
+        return avance(obj)
+
+    def get_recibible(self, obj):
+        return obj.estado in ('Nueva','Programada') and not getattr(obj,'recepcion',None)
+
+    def get_aviso(self, obj):
+        r=getattr(obj,'recepcion',None)
+        if r and r.id_orden.estado=='Cancelada': return 'La orden vinculada fue cancelada; la cita conserva su historial.'
+        if obj.estado=='Cancelada': return 'La cita fue cancelada; no se canceló una orden automáticamente.'
+        if obj.estado=='Atendida' and not r: return 'Atendida histórica sin vínculo verificable. No se inventa una recepción.'
+        if obj.estado=='Programada' and not r: return 'Estado original Programada conservado; se muestra como Nueva.'
+        return ''
+
+    def validate(self, attrs):
+        if 'estado' in self.initial_data:
+            raise serializers.ValidationError({'estado':'El estado inicial es automático y el avance proviene de la orden. Usa Cancelar cita para cancelar.'})
+        return attrs
 
     class Meta:
         model = Citas
         fields = [
-            "id_cita",
+            "id_cita", "folio", "estado_original", "recibible", "aviso", "orden_id", "recepcion_id",
             "id_vehiculo",
             "vehiculo_placas",
             "cliente_nombre",

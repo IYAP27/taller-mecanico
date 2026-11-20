@@ -9,7 +9,7 @@ from django.db import models
 from django.core.validators import RegexValidator
 from django.conf import settings
 from django.utils import timezone
-from django.db.models.functions import Lower
+from django.db.models.functions import Lower, Concat, Cast, Greatest, Length
 
 
 class Categoriasrefacciones(models.Model):
@@ -22,12 +22,15 @@ class Categoriasrefacciones(models.Model):
 
 
 class Citas(models.Model):
+    folio = models.GeneratedField(expression=Concat(models.Value('CIT-'), models.Func(
+        Cast('id_cita', models.TextField()), Greatest(models.Value(8), Length(Cast('id_cita', models.TextField()))),
+        models.Value('0'), function='lpad')), output_field=models.TextField(), db_persist=True)
     id_cita = models.AutoField(primary_key=True)
     id_vehiculo = models.ForeignKey('Vehiculos', models.PROTECT, db_column='id_vehiculo')
     fecha = models.DateField()
     horario = models.CharField(max_length=5)
     motivo = models.CharField(max_length=200)
-    estado = models.CharField(max_length=20)
+    estado = models.CharField(max_length=20, default="Nueva")
 
     class Meta:
         managed = False
@@ -35,6 +38,9 @@ class Citas(models.Model):
 
 
 class Clientes(models.Model):
+    rfc = models.CharField(max_length=13, blank=True, null=True, validators=[RegexValidator(
+        regex=r'\A[A-ZÑ&]{3,4}[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[A-Z0-9]{3}\Z',
+        message='Escribe un RFC de persona física o moral con formato válido. No verifica inscripción ante el SAT.')])
     id_cliente = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=100)
     telefono = models.CharField(max_length=20)
@@ -215,6 +221,7 @@ class Servicios(models.Model):
 
 
 class Vehiculos(models.Model):
+    numero_serie_motor = models.CharField(max_length=100, blank=True, null=True)
     id_vehiculo = models.AutoField(primary_key=True)
     id_cliente = models.ForeignKey(Clientes, models.PROTECT, db_column='id_cliente')
     placas = models.CharField(unique=True, max_length=15)
@@ -334,6 +341,9 @@ class EventosPresupuesto(models.Model):
 
 
 class Recepciones(models.Model):
+    cita = models.OneToOneField(Citas, models.PROTECT, db_column='id_cita', null=True, related_name='recepcion')
+    cita_operacion = models.UUIDField(null=True, unique=True)
+    cita_huella = models.CharField(max_length=64, null=True)
     id_recepcion = models.AutoField(primary_key=True)
     id_orden = models.OneToOneField(Ordenestrabajo, models.PROTECT, db_column="id_orden", related_name="recepcion")
     folio = models.CharField(max_length=32, unique=True, editable=False)
@@ -582,3 +592,15 @@ class OperacionesOrden(models.Model):
         managed = False
         db_table = 'operacionesorden'
         unique_together = (('id_orden', 'tipo'),)
+
+
+class EventosCita(models.Model):
+    id_evento = models.BigAutoField(primary_key=True)
+    cita = models.ForeignKey(Citas, models.PROTECT, db_column='id_cita', related_name='eventos')
+    tipo = models.CharField(max_length=16)
+    fecha = models.DateTimeField(default=timezone.now)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, db_column='usuario')
+    motivo = models.TextField(default='')
+    class Meta:
+        managed = False
+        db_table = 'eventoscita'

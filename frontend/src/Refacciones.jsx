@@ -1,3 +1,7 @@
+import ControlesListado from './ControlesListado'
+import useListado from './useListado.js'
+import FormularioRegistro from './FormularioRegistro'
+import usePanelRegistro from './usePanelRegistro.js'
 import { useEffect, useState } from 'react'
 import CompatibilidadRefaccion from './CompatibilidadRefaccion'
 import { CLASIFICACIONES, NOTA_UNIVERSAL } from './compatibilidad'
@@ -34,6 +38,8 @@ const CAMPOS = [
 ]
 
 export default function Refacciones({ solicitar }) {
+  const panel = usePanelRegistro()
+  const { referenciarDisparador } = panel
   const [refacciones, setRefacciones] = useState([])
   const [categorias, setCategorias] = useState([])
   const [datos, setDatos] = useState({ ...VACIO })
@@ -44,6 +50,9 @@ export default function Refacciones({ solicitar }) {
   const [mensaje, setMensaje] = useState('')
   const [revision, setRevision] = useState(0)
 
+  const listado = useListado(refacciones, 'refacciones')
+  const [errorListado, setErrorListado] = useState('')
+
   useEffect(() => {
     let activo = true
 
@@ -52,13 +61,14 @@ export default function Refacciones({ solicitar }) {
       solicitar('/api/categoriasrefacciones/'),
     ])
       .then(([listaRefacciones, listaCategorias]) => {
+        if (activo) setErrorListado('')
         if (activo) {
           setRefacciones(listaRefacciones)
           setCategorias(listaCategorias)
         }
       })
       .catch((error) => {
-        if (activo) setError(error.message)
+        if (activo) setErrorListado(error.message)
       })
       .finally(() => {
         if (activo) setCargando(false)
@@ -69,7 +79,15 @@ export default function Refacciones({ solicitar }) {
     }
   }, [solicitar, revision])
 
+  function recargarListado() {
+    setErrorListado('')
+    setErrorListado('')
+    setCargando(true)
+    setRevision((actual) => actual + 1)
+  }
+
   function limpiar() {
+    panel.cerrar()
     setId(null)
     setDatos({ ...VACIO })
   }
@@ -80,6 +98,7 @@ export default function Refacciones({ solicitar }) {
   }
 
   function editar(refaccion) {
+    panel.abrir()
     setId(refaccion.id_refaccion)
     setDatos({
       id_categoria: String(refaccion.id_categoria),
@@ -107,6 +126,19 @@ export default function Refacciones({ solicitar }) {
 
   function quitarAplicacion(clave) {
     setDatos((actual) => ({ ...actual, aplicaciones: actual.aplicaciones.filter((app) => app.clave !== clave) }))
+  }
+
+  function nuevo() {
+    limpiar()
+    setError('')
+    setMensaje('')
+    panel.abrir()
+  }
+
+  function cancelar() {
+    limpiar()
+    setError('')
+    setMensaje('')
   }
 
   async function guardar(evento) {
@@ -184,109 +216,114 @@ export default function Refacciones({ solicitar }) {
 
   return (
     <section>
-      {error && <p role="alert">{error}</p>}
+      {error && !panel.abierto && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
 
-      {!cargando && categorias.length === 0 && (
+      {!cargando && !errorListado && categorias.length === 0 && (
         <p>Registra una categoría antes de agregar refacciones.</p>
       )}
 
-      <form onSubmit={guardar}>
-        <fieldset disabled={ocupado || cargando || categorias.length === 0}>
-          <legend>
-            {id === null ? 'Nueva refacción' : `Editar refacción ${id}`}
-          </legend>
+      <div className="acciones-formulario"><button type="button" ref={referenciarDisparador} aria-expanded={panel.abierto} aria-controls={panel.id}
+        disabled={ocupado || cargando} onClick={nuevo}>Nueva refacción</button></div>
+      <FormularioRegistro panel={panel} titulo={id === null ? 'Nueva refacción' : `Editar refacción ${id}`}>
+        {error && <p role="alert">{error}</p>}
+        <form onSubmit={guardar}>
+          <fieldset disabled={ocupado || cargando || categorias.length === 0}>
+            <legend className="solo-lectores">
+              {id === null ? 'Nueva refacción' : `Editar refacción ${id}`}
+            </legend>
 
-          <p>
-            <label htmlFor="refaccion-categoria">Categoría</label>
-            <br />
-            <select
-              id="refaccion-categoria"
-              name="id_categoria"
-              value={datos.id_categoria}
-              onChange={cambiar}
-              required
-            >
-              <option value="">Selecciona una categoría</option>
-              {categorias.map((categoria) => (
-                <option key={categoria.id_categoria} value={categoria.id_categoria}>
-                  {categoria.nombre}
-                </option>
-              ))}
-            </select>
-          </p>
-
-          {CAMPOS.map((campo) => (
-            <p key={campo.nombre}>
-              <label htmlFor={`refaccion-${campo.nombre}`}>
-                {campo.etiqueta}
-              </label>
+            <p>
+              <label htmlFor="refaccion-categoria">Categoría</label>
               <br />
-              <input
-                id={`refaccion-${campo.nombre}`}
-                name={campo.nombre}
-                type={campo.tipo}
-                maxLength={campo.maxLength}
-                min={campo.min}
-                max={campo.max}
-                step={campo.step}
-                value={datos[campo.nombre]}
+              <select
+                id="refaccion-categoria"
+                name="id_categoria"
+                value={datos.id_categoria}
                 onChange={cambiar}
                 required
-              />
+              >
+                <option value="">Selecciona una categoría</option>
+                {categorias.map((categoria) => (
+                  <option key={categoria.id_categoria} value={categoria.id_categoria}>
+                    {categoria.nombre}
+                  </option>
+                ))}
+              </select>
             </p>
-          ))}
 
-          <p>
-            <label htmlFor="refaccion-clasificacion">Clasificación</label>
-            <select id="refaccion-clasificacion" name="clasificacion" value={datos.clasificacion} onChange={cambiar}>
-              {Object.entries(CLASIFICACIONES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </p>
-          {datos.clasificacion === 'universal' && <p>{NOTA_UNIVERSAL}</p>}
-          {datos.clasificacion === 'sin_clasificar' && <p>Compatibilidad por verificar. No se deduce por el nombre de la pieza.</p>}
-          {datos.clasificacion !== 'especifica' && datos.aplicaciones.length > 0 && <p role="status">
-            Al guardar se retirarán las aplicaciones del catálogo. Las validaciones históricas de órdenes se conservan.
-          </p>}
-          {datos.clasificacion === 'especifica' && <div className="aplicaciones-editor">
-            <h3>Aplicaciones declaradas por el taller</h3>
-            <p>Motorización vacía declara una aplicación sin esa restricción. Sin aplicaciones, la compatibilidad queda por verificar.</p>
-            {datos.aplicaciones.map((app, index) => <fieldset key={app.clave}>
-              <legend>Aplicación {index + 1}</legend>
-              {[
-                ['marca', 'Marca', 'text', 50], ['modelo', 'Modelo', 'text', 50],
-                ['anio_inicial', 'Año inicial', 'number'], ['anio_final', 'Año final', 'number'],
-                ['motorizacion', 'Motorización (opcional)', 'text', 100],
-              ].map(([campo, etiqueta, tipo, maximo]) => <p key={campo}>
-                <label htmlFor={`app-${app.clave}-${campo}`}>{etiqueta}</label>
-                <input id={`app-${app.clave}-${campo}`} type={tipo} value={app[campo]} maxLength={maximo}
-                  min={tipo === 'number' ? (campo === 'anio_final' ? app.anio_inicial || 1900 : 1900) : undefined}
-                  max={tipo === 'number' ? 2100 : undefined} step={tipo === 'number' ? 1 : undefined}
-                  required={campo !== 'motorizacion'} onChange={(e) => cambiarAplicacion(app.clave, campo, e.target.value)} />
-              </p>)}
-              <button type="button" onClick={() => quitarAplicacion(app.clave)}>Quitar aplicación {index + 1}</button>
-            </fieldset>)}
-            <button type="button" onClick={agregarAplicacion}>Agregar aplicación</button>
-          </div>}
+            {CAMPOS.map((campo) => (
+              <p key={campo.nombre}>
+                <label htmlFor={`refaccion-${campo.nombre}`}>
+                  {campo.etiqueta}
+                </label>
+                <br />
+                <input
+                  id={`refaccion-${campo.nombre}`}
+                  name={campo.nombre}
+                  type={campo.tipo}
+                  maxLength={campo.maxLength}
+                  min={campo.min}
+                  max={campo.max}
+                  step={campo.step}
+                  value={datos[campo.nombre]}
+                  onChange={cambiar}
+                  required
+                />
+              </p>
+            ))}
 
-          <button type="submit">
-            {ocupado ? 'Procesando…' : id === null ? 'Registrar' : 'Guardar cambios'}
-          </button>
+            <p>
+              <label htmlFor="refaccion-clasificacion">Clasificación</label>
+              <select id="refaccion-clasificacion" name="clasificacion" value={datos.clasificacion} onChange={cambiar}>
+                {Object.entries(CLASIFICACIONES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </p>
+            {datos.clasificacion === 'universal' && <p>{NOTA_UNIVERSAL}</p>}
+            {datos.clasificacion === 'sin_clasificar' && <p>Compatibilidad por verificar. No se deduce por el nombre de la pieza.</p>}
+            {datos.clasificacion !== 'especifica' && datos.aplicaciones.length > 0 && <p role="status">
+              Al guardar se retirarán las aplicaciones del catálogo. Las validaciones históricas de órdenes se conservan.
+            </p>}
+            {datos.clasificacion === 'especifica' && <div className="aplicaciones-editor">
+              <h3>Aplicaciones declaradas por el taller</h3>
+              <p>Motorización vacía declara una aplicación sin esa restricción. Sin aplicaciones, la compatibilidad queda por verificar.</p>
+              {datos.aplicaciones.map((app, index) => <fieldset key={app.clave}>
+                <legend>Aplicación {index + 1}</legend>
+                {[
+                  ['marca', 'Marca', 'text', 50], ['modelo', 'Modelo', 'text', 50],
+                  ['anio_inicial', 'Año inicial', 'number'], ['anio_final', 'Año final', 'number'],
+                  ['motorizacion', 'Motorización (opcional)', 'text', 100],
+                ].map(([campo, etiqueta, tipo, maximo]) => <p key={campo}>
+                  <label htmlFor={`app-${app.clave}-${campo}`}>{etiqueta}</label>
+                  <input id={`app-${app.clave}-${campo}`} type={tipo} value={app[campo]} maxLength={maximo}
+                    min={tipo === 'number' ? (campo === 'anio_final' ? app.anio_inicial || 1900 : 1900) : undefined}
+                    max={tipo === 'number' ? 2100 : undefined} step={tipo === 'number' ? 1 : undefined}
+                    required={campo !== 'motorizacion'} onChange={(e) => cambiarAplicacion(app.clave, campo, e.target.value)} />
+                </p>)}
+                <button type="button" onClick={() => quitarAplicacion(app.clave)}>Quitar aplicación {index + 1}</button>
+              </fieldset>)}
+              <button type="button" onClick={agregarAplicacion}>Agregar aplicación</button>
+            </div>}
 
-          {id !== null && (
-            <button type="button" onClick={limpiar}>
-              Cancelar edición
+            <button type="submit">
+              {ocupado ? 'Procesando…' : id === null ? 'Registrar' : 'Guardar cambios'}
             </button>
-          )}
-        </fieldset>
-      </form>
+
+            <button type="button" onClick={cancelar} disabled={ocupado}>
+              {id === null ? 'Cancelar' : 'Cancelar edición'}
+            </button>
+          </fieldset>
+        </form>
+      </FormularioRegistro>
+
+      <ControlesListado listado={listado} cargando={cargando} ocupado={ocupado} error={errorListado} onActualizar={recargarListado} />
 
       {cargando ? (
         <p>Cargando refacciones…</p>
-      ) : error ? null : refacciones.length === 0 ? (
+      ) : errorListado ? null : refacciones.length === 0 ? (
         <p>No hay refacciones registradas.</p>
       ) : (
-        <table>
+        <table className="tabla-listado">
           <thead>
             <tr>
               <th>ID</th>
@@ -300,7 +337,7 @@ export default function Refacciones({ solicitar }) {
             </tr>
           </thead>
           <tbody>
-            {refacciones.map((refaccion) => (
+            {listado.registros.map((refaccion) => (
               <tr key={refaccion.id_refaccion}>
                 <td>{refaccion.id_refaccion}</td>
                 <td>{refaccion.categoria_nombre}</td>

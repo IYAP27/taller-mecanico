@@ -1,6 +1,12 @@
+import ControlesListado from './ControlesListado'
+import useListado from './useListado.js'
+import FormularioRegistro from './FormularioRegistro'
+import usePanelRegistro from './usePanelRegistro.js'
 import { useEffect, useState } from 'react'
 
 export default function Categorias({ solicitar }) {
+  const panel = usePanelRegistro()
+  const { referenciarDisparador } = panel
   const [categorias, setCategorias] = useState([])
   const [nombre, setNombre] = useState('')
   const [id, setId] = useState(null)
@@ -10,15 +16,19 @@ export default function Categorias({ solicitar }) {
   const [mensaje, setMensaje] = useState('')
   const [revision, setRevision] = useState(0)
 
+  const listado = useListado(categorias, 'categorias')
+  const [errorListado, setErrorListado] = useState('')
+
   useEffect(() => {
     let activo = true
 
     solicitar('/api/categoriasrefacciones/')
       .then((resultado) => {
+        if (activo) setErrorListado('')
         if (activo) setCategorias(resultado)
       })
       .catch((error) => {
-        if (activo) setError(error.message)
+        if (activo) setErrorListado(error.message)
       })
       .finally(() => {
         if (activo) setCargando(false)
@@ -29,14 +39,36 @@ export default function Categorias({ solicitar }) {
     }
   }, [solicitar, revision])
 
+  function recargarListado() {
+    setErrorListado('')
+    setErrorListado('')
+    setCargando(true)
+    setRevision((actual) => actual + 1)
+  }
+
   function limpiar() {
+    panel.cerrar()
     setId(null)
     setNombre('')
   }
 
   function editar(categoria) {
+    panel.abrir()
     setId(categoria.id_categoria)
     setNombre(categoria.nombre)
+    setError('')
+    setMensaje('')
+  }
+
+  function nuevo() {
+    limpiar()
+    setError('')
+    setMensaje('')
+    panel.abrir()
+  }
+
+  function cancelar() {
+    limpiar()
     setError('')
     setMensaje('')
   }
@@ -119,46 +151,51 @@ export default function Categorias({ solicitar }) {
 
   return (
     <section>
-      {error && <p role="alert">{error}</p>}
+      {error && !panel.abierto && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
 
-      <form onSubmit={guardar}>
-        <fieldset disabled={ocupado || cargando}>
-          <legend>
-            {id === null ? 'Nueva categoría' : `Editar categoría ${id}`}
-          </legend>
+      <div className="acciones-formulario"><button type="button" ref={referenciarDisparador} aria-expanded={panel.abierto} aria-controls={panel.id}
+        disabled={ocupado || cargando} onClick={nuevo}>Nueva categoría</button></div>
+      <FormularioRegistro panel={panel} titulo={id === null ? 'Nueva categoría' : `Editar categoría ${id}`}>
+        {error && <p role="alert">{error}</p>}
+        <form onSubmit={guardar}>
+          <fieldset disabled={ocupado || cargando}>
+            <legend className="solo-lectores">
+              {id === null ? 'Nueva categoría' : `Editar categoría ${id}`}
+            </legend>
 
-          <p>
-            <label htmlFor="categoria-nombre">Nombre</label>
-            <br />
-            <input
-              id="categoria-nombre"
-              name="nombre"
-              value={nombre}
-              onChange={(evento) => setNombre(evento.target.value)}
-              maxLength={80}
-              required
-            />
-          </p>
+            <p>
+              <label htmlFor="categoria-nombre">Nombre</label>
+              <br />
+              <input
+                id="categoria-nombre"
+                name="nombre"
+                value={nombre}
+                onChange={(evento) => setNombre(evento.target.value)}
+                maxLength={80}
+                required
+              />
+            </p>
 
-          <button type="submit">
-            {ocupado ? 'Procesando…' : id === null ? 'Registrar' : 'Guardar cambios'}
-          </button>
-
-          {id !== null && (
-            <button type="button" onClick={limpiar}>
-              Cancelar edición
+            <button type="submit">
+              {ocupado ? 'Procesando…' : id === null ? 'Registrar' : 'Guardar cambios'}
             </button>
-          )}
-        </fieldset>
-      </form>
+
+            <button type="button" onClick={cancelar} disabled={ocupado}>
+              {id === null ? 'Cancelar' : 'Cancelar edición'}
+            </button>
+          </fieldset>
+        </form>
+      </FormularioRegistro>
+
+      <ControlesListado listado={listado} cargando={cargando} ocupado={ocupado} error={errorListado} onActualizar={recargarListado} />
 
       {cargando ? (
         <p>Cargando categorías…</p>
-      ) : categorias.length === 0 ? (
+      ) : errorListado ? null : categorias.length === 0 ? (
         <p>No hay categorías registradas.</p>
       ) : (
-        <table>
+        <table className="tabla-listado">
           <thead>
             <tr>
               <th>ID</th>
@@ -167,7 +204,7 @@ export default function Categorias({ solicitar }) {
             </tr>
           </thead>
           <tbody>
-            {categorias.map((categoria) => (
+            {listado.registros.map((categoria) => (
               <tr key={categoria.id_categoria}>
                 <td>{categoria.id_categoria}</td>
                 <td>{categoria.nombre}</td>

@@ -26,6 +26,6 @@ def business_schema(source):
         raise ValueError('El esquema de negocio no puede estar vacío.')
     digest = hashlib.sha256(source.encode()).hexdigest()
     return (f'-- Generado desde database/schema.sql SHA256 {digest}\n'
-            '-- Incluye cambios 001-010. NO volver a aplicarlos. Sin datos ni tablas auth_/django_.\n'
+            '-- Incluye cambios 001-012. NO volver a aplicarlos. Sin datos ni tablas auth_/django_.\n'
             '-- Soporte de pruebas aisladas, sin datos; no ejecutar sobre Supabase existente.\n\n'
             + '\n\n'.join(statements) + '\n')

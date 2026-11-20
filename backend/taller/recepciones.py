@@ -21,7 +21,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Recepciones, FotosRecepcion, Vehiculos, Ordenestrabajo, AreasTaller
+from .models import Recepciones, FotosRecepcion, Vehiculos, Ordenestrabajo, AreasTaller, Citas, EventosCita
 from .ubicacion_service import register_movement
 from .recepcion_files import prepare_photo, create_journal, clear_journal, compensate
 from .recepcion_permissions import CanAddReception, CanViewReception, verify_test_database
@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 
 class ReceptionCreateSerializer(serializers.Serializer):
+    id_cita = serializers.PrimaryKeyRelatedField(queryset=Citas.objects.all(), required=False, allow_null=True)
+    clave_operacion = serializers.UUIDField(required=False)
     id_vehiculo = serializers.PrimaryKeyRelatedField(queryset=Vehiculos.objects.all())
     id_area = serializers.PrimaryKeyRelatedField(queryset=AreasTaller.objects.all(), required=False, allow_null=True)
     entregado_por = serializers.CharField(max_length=150)
@@ -61,10 +63,11 @@ class ReceptionReadSerializer(serializers.ModelSerializer):
     motivo = serializers.CharField(source="id_orden.motivo")
     usuario_nombre = serializers.CharField(source="usuario_recibe.username")
     fotos = ReceptionPhotoSerializer(many=True, read_only=True)
+    cita_folio = serializers.CharField(source="cita.folio",read_only=True,allow_null=True)
 
     class Meta:
         model = Recepciones
-        fields = ["id_recepcion","folio","id_orden","id_vehiculo","vehiculo_placas",
+        fields = ["id_recepcion","folio","cita", "cita_folio", "id_orden","id_vehiculo","vehiculo_placas",
                   "cliente_nombre","fecha_ingreso","usuario_recibe","usuario_nombre",
                   "entregado_por","motivo","kilometraje","combustible","danos_visibles",
                   "observaciones","pertenencias","fotos"]
@@ -119,6 +122,14 @@ class ReceptionViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
             raise ValidationError({"fotos":"Debe haber una descripción opcional de hasta 300 caracteres por fotografía."})
         prepared = [prepare_photo(file, desc.strip()) for file, desc in zip(files, descriptions)]
         values = dict(serializer.validated_data)
+        appointment = values.pop('id_cita', None)
+        operation_key = values.pop('clave_operacion', None)
+        if appointment and not operation_key:
+            raise ValidationError({'clave_operacion':'La recepción desde cita requiere una clave de operación.'})
+        fingerprint = hashlib.sha256(json.dumps({
+            'datos': {k: str(v) for k,v in values.items()},
+            'fotos': [(hashlib.sha256(p['data']).hexdigest(),p['descripcion']) for p in prepared],
+        },sort_keys=True).encode()).hexdigest()
         vehicle = values.pop("id_vehiculo")
         reason = values.pop("motivo")
         area = values.pop("id_area", None)
@@ -131,6 +142,17 @@ class ReceptionViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
                 verify_test_database()
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT pg_advisory_xact_lock(%s,%s)", [74202, token])
+                if appointment:
+                    appointment = Citas.objects.select_for_update().get(pk=appointment.pk)
+                    existing = Recepciones.objects.filter(cita=appointment).first()
+                    if existing:
+                        if existing.cita_operacion == operation_key and existing.cita_huella == fingerprint and existing.usuario_recibe_id == request.user.pk:
+                            return Response(ReceptionReadSerializer(existing).data, status=201)
+                        raise ValidationError('La cita ya tiene una recepción. Consulta su orden; no se registró otra.')
+                    if appointment.id_vehiculo_id != vehicle.pk:
+                        raise ValidationError('El vehículo no coincide con la cita.')
+                    if appointment.estado not in ('Nueva','Programada'):
+                        raise ValidationError('La cita cancelada o atendida histórica no puede recibirse.')
                 order = Ordenestrabajo.objects.create(
                     id_vehiculo=vehicle, id_mecanico=None,
                     fecha=timezone.localtime(now, ZoneInfo(settings.RECEPCIONES_TIME_ZONE)).date(),
@@ -138,8 +160,12 @@ class ReceptionViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
                 )
                 reception = Recepciones.objects.create(
                     id_orden=order, folio=f"REC-{order.pk:08d}", fecha_ingreso=now,
-                    usuario_recibe=request.user, **values,
+                    usuario_recibe=request.user, cita=appointment,
+                    cita_operacion=operation_key if appointment else None,
+                    cita_huella=fingerprint if appointment else None, **values,
                 )
+                if appointment:
+                    EventosCita.objects.create(cita=appointment,tipo='recibir',usuario=request.user,motivo='Recepción y orden vinculadas explícitamente.')
                 register_movement(order.pk,request.user,"ingreso",area.pk if area else None,
                                   observation="Ingreso por recepción.",moment=now)
                 storage = storages["recepciones"]

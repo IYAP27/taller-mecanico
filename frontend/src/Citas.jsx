@@ -1,6 +1,12 @@
+import useEnfocarPanel from './useEnfocarPanel.js'
+import RecibirVehiculo from './RecibirVehiculo'
+import DetalleCita from './DetalleCita'
+import FormularioRegistro from './FormularioRegistro'
+import usePanelRegistro from './usePanelRegistro.js'
+import ControlesListado from './ControlesListado'
+import useListado from './useListado.js'
 import { useEffect, useState } from 'react'
 
-const ESTADOS = ['Programada', 'Atendida', 'Cancelada']
 
 function datosIniciales() {
   const hoy = new Date()
@@ -15,11 +21,17 @@ function datosIniciales() {
     fecha,
     horario: '09:00',
     motivo: '',
-    estado: 'Programada',
   }
 }
 
-export default function Citas({ solicitar }) {
+export default function Citas({ solicitar, sesion, onAbrirOrden }) {
+  const panel = usePanelRegistro()
+  const { referenciarDisparador } = panel
+  const [recibir, setRecibir] = useState(null)
+  const [detalle, setDetalle] = useState(null)
+  const [cancelar, setCancelar] = useState(null)
+  const [motivoCancelacion, setMotivoCancelacion] = useState('')
+  const encabezadoCancelacion = useEnfocarPanel(cancelar?.id_cita, Boolean(cancelar))
   const [citas, setCitas] = useState([])
   const [vehiculos, setVehiculos] = useState([])
   const [datos, setDatos] = useState(datosIniciales)
@@ -30,6 +42,9 @@ export default function Citas({ solicitar }) {
   const [mensaje, setMensaje] = useState('')
   const [revision, setRevision] = useState(0)
 
+  const listado = useListado(citas, 'citas')
+  const [errorListado, setErrorListado] = useState('')
+
   useEffect(() => {
     let activo = true
 
@@ -38,12 +53,13 @@ export default function Citas({ solicitar }) {
       solicitar('/api/vehiculos/'),
     ])
       .then(([listaCitas, listaVehiculos]) => {
+        if (activo) setErrorListado('')
         if (!activo) return
         setCitas(listaCitas)
         setVehiculos(listaVehiculos)
       })
       .catch((err) => {
-        if (activo) setError(err.message)
+        if (activo) setErrorListado(err.message)
       })
       .finally(() => {
         if (activo) setCargando(false)
@@ -60,16 +76,19 @@ export default function Citas({ solicitar }) {
   }
 
   function limpiar() {
+    panel.cerrar()
     setDatos(datosIniciales())
     setIdEdicion(null)
   }
 
   function recargar() {
+    setErrorListado('')
     setCargando(true)
     setRevision((actual) => actual + 1)
   }
 
   function editar(cita) {
+    panel.abrir()
     setError('')
     setMensaje('')
     setIdEdicion(cita.id_cita)
@@ -78,9 +97,10 @@ export default function Citas({ solicitar }) {
       fecha: cita.fecha,
       horario: cita.horario,
       motivo: cita.motivo,
-      estado: cita.estado,
     })
   }
+
+  function nueva() { limpiar(); setError(''); setMensaje(''); panel.abrir() }
 
   async function guardar(evento) {
     evento.preventDefault()
@@ -113,7 +133,6 @@ export default function Citas({ solicitar }) {
             fecha: datos.fecha,
             horario: datos.horario,
             motivo: datos.motivo.trim(),
-            estado: datos.estado,
           }),
         },
       )
@@ -128,53 +147,43 @@ export default function Citas({ solicitar }) {
     }
   }
 
-  async function eliminar(cita) {
-    if (ocupado || cargando) return
-
-    const confirmado = window.confirm(
-      `¿Eliminar la cita #${cita.id_cita} del vehículo ${cita.vehiculo_placas}?`,
-    )
-    if (!confirmado) return
-
-    setError('')
-    setMensaje('')
-    setOcupado(true)
-
+  async function confirmarCancelacion(e) {
+    e.preventDefault()
+    if (ocupado) return
+    setOcupado(true); setError('')
     try {
-      const sesion = await solicitar('/api/auth/sesion/')
-
-      await solicitar(`/api/citas/${cita.id_cita}/`, {
-        method: 'DELETE',
-        headers: {
-          'X-CSRFToken': sesion.csrfToken,
-        },
-      })
-
-      if (idEdicion === cita.id_cita) limpiar()
-      setMensaje('Cita eliminada.')
-      recargar()
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setOcupado(false)
-    }
+      const actual = await solicitar('/api/auth/sesion/')
+      await solicitar(`/api/citas/${cancelar.id_cita}/cancelar/`, { method: 'POST', headers: {'Content-Type':'application/json','X-CSRFToken':actual.csrfToken}, body: JSON.stringify({motivo:motivoCancelacion}) })
+      setCancelar(null); setMotivoCancelacion(''); recargar()
+    } catch (err) { setError(err.message) } finally { setOcupado(false) }
   }
 
   const bloqueado = ocupado || cargando
 
   return (
     <section>
-      {error && <p role="alert">{error}</p>}
+      {error && !panel.abierto && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
+      {detalle && <DetalleCita key={`${detalle.id_cita}-${detalle.apertura}`} cita={detalle} solicitar={solicitar} onCerrar={() => setDetalle(null)} onAbrirOrden={onAbrirOrden} />}
+      {recibir && <RecibirVehiculo key={recibir.id_cita} cita={recibir} vehiculos={vehiculos} solicitar={solicitar} onCerrar={() => setRecibir(null)}
+        onGuardada={(r) => { setRecibir(null); recargar(); onAbrirOrden?.({id_orden:r.id_orden,seccion:'recepcion'}) }} />}
+      {cancelar && <form onSubmit={confirmarCancelacion}><fieldset disabled={ocupado}><legend ref={encabezadoCancelacion} tabIndex={-1} className="destino-panel">Cancelar cita {cancelar.folio}</legend>
+        <label>Motivo obligatorio<textarea value={motivoCancelacion} onChange={(e) => setMotivoCancelacion(e.target.value)} required maxLength={1000} /></label>
+        <p>No cancela ninguna orden ni devuelve existencias o dinero.</p>
+        <button type="submit">Confirmar cancelación de cita</button><button type="button" onClick={() => setCancelar(null)}>Volver sin cancelar</button>
+      </fieldset></form>}
       {cargando && <p>Cargando citas…</p>}
 
-      {!cargando && vehiculos.length === 0 && (
+      {!cargando && !errorListado && vehiculos.length === 0 && (
         <p>Primero registra un vehículo para programar una cita.</p>
       )}
 
+      <div className="acciones-formulario"><button type="button" ref={referenciarDisparador} aria-expanded={panel.abierto} aria-controls={panel.id} disabled={bloqueado} onClick={nueva}>Nueva cita</button></div>
+      <FormularioRegistro panel={panel} titulo={idEdicion === null ? 'Nueva cita' : `Editar cita #${idEdicion}`}>
+      {error && <p role="alert">{error}</p>}
       <form onSubmit={guardar}>
         <fieldset disabled={bloqueado || vehiculos.length === 0}>
-          <legend>
+          <legend className="solo-lectores">
             {idEdicion === null ? 'Nueva cita' : `Editar cita #${idEdicion}`}
           </legend>
 
@@ -237,23 +246,6 @@ export default function Citas({ solicitar }) {
             />
           </p>
 
-          <p>
-            <label htmlFor="cita-estado">Estado</label>
-            <select
-              id="cita-estado"
-              name="estado"
-              value={datos.estado}
-              onChange={cambiar}
-              required
-            >
-              {ESTADOS.map((estado) => (
-                <option key={estado} value={estado}>
-                  {estado}
-                </option>
-              ))}
-            </select>
-          </p>
-
           <button type="submit">
             {ocupado
               ? 'Procesando…'
@@ -262,7 +254,7 @@ export default function Citas({ solicitar }) {
                 : 'Guardar cambios'}
           </button>
 
-          {idEdicion !== null && (
+          {(
             <button
               type="button"
               onClick={() => {
@@ -271,21 +263,24 @@ export default function Citas({ solicitar }) {
                 setMensaje('')
               }}
             >
-              Cancelar edición
+              {idEdicion === null ? 'Cancelar' : 'Cancelar edición'}
             </button>
           )}
         </fieldset>
       </form>
+      </FormularioRegistro>
 
-      {!cargando && citas.length === 0 && (
+      <ControlesListado listado={listado} cargando={cargando} ocupado={ocupado} error={errorListado} onActualizar={recargar} />
+
+      {!cargando && !errorListado && citas.length === 0 && (
         <p>No hay citas registradas.</p>
       )}
 
-      {citas.length > 0 && (
-        <table>
+      {!cargando && !errorListado && citas.length > 0 && (
+        <table className="tabla-listado">
           <thead>
             <tr>
-              <th scope="col">ID</th>
+              <th scope="col">Folio</th>
               <th scope="col">Fecha</th>
               <th scope="col">Horario</th>
               <th scope="col">Placas</th>
@@ -297,31 +292,22 @@ export default function Citas({ solicitar }) {
           </thead>
 
           <tbody>
-            {citas.map((cita) => (
+            {listado.registros.map((cita) => (
               <tr key={cita.id_cita}>
-                <td>{cita.id_cita}</td>
+                <td>{cita.folio}</td>
                 <td>{cita.fecha}</td>
                 <td>{cita.horario}</td>
                 <td>{cita.vehiculo_placas}</td>
                 <td>{cita.cliente_nombre}</td>
                 <td>{cita.motivo}</td>
-                <td>{cita.estado}</td>
+                <td>{cita.estado}{cita.aviso && <p>{cita.aviso}</p>}{cita.orden_id && <button type="button" onClick={() => onAbrirOrden?.({id_orden:cita.orden_id,seccion:'resumen'})}>Orden #{cita.orden_id}</button>}</td>
                 <td>
-                  <button
-                    type="button"
-                    disabled={bloqueado}
-                    onClick={() => editar(cita)}
-                  >
-                    Editar
-                  </button>{' '}
-
-                  <button
-                    type="button"
-                    disabled={bloqueado}
-                    onClick={() => eliminar(cita)}
-                  >
-                    Eliminar
-                  </button>
+                  {sesion?.permisos_recepcion?.consultar && <button type="button" onClick={() => setDetalle({ ...cita, apertura: Date.now() })}>Detalles e historial</button>}
+                  {cita.recibible && <>
+                    <button type="button" disabled={bloqueado} onClick={() => editar(cita)}>Editar</button>
+                    <button type="button" disabled={bloqueado || !sesion?.permisos_recepcion?.crear} onClick={() => { panel.cerrar(); setRecibir(cita) }}>Recibir vehículo</button>
+                    <button type="button" disabled={bloqueado} onClick={() => { setCancelar(cita); setMotivoCancelacion('') }}>Cancelar cita</button>
+                  </>}
                 </td>
               </tr>
             ))}

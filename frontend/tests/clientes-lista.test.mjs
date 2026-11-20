@@ -1,19 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Buffer } from 'node:buffer'
-import { readFile } from 'node:fs/promises'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { transformWithOxc } from 'vite'
+import { cargarComponente } from './cargar-componente.mjs'
 
 // Compilar el JSX real sin arrancar otro Vite ni abrir puertos.
-const sourcePath = new URL('../src/Clientes.jsx', import.meta.url)
-const { code } = await transformWithOxc(await readFile(sourcePath, 'utf8'), sourcePath.pathname, {
-  lang: 'jsx', jsx: { runtime: 'automatic' },
-})
-const moduleCode = code.replace(/from (["'])(react(?:\/jsx-runtime)?)\1/g,
-  (_, _quote, name) => `from ${JSON.stringify(import.meta.resolve(name))}`)
-const { ListaClientes } = await import(`data:text/javascript;base64,${Buffer.from(moduleCode).toString('base64')}`)
+const { ListaClientes } = await import(await cargarComponente('Clientes'))
 
 function render(props) {
   return renderToStaticMarkup(createElement(ListaClientes, {

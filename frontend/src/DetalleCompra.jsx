@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import useEnfocarPanel from './useEnfocarPanel.js'
 
 function datosIniciales() {
   return {
@@ -13,7 +14,7 @@ const moneda = new Intl.NumberFormat('es-MX', {
   currency: 'MXN',
 })
 
-export default function DetalleCompra({ compra, solicitar, onCerrar }) {
+export default function DetalleCompra({ compra, apertura = 0, solicitar, onCerrar }) {
   const [detalles, setDetalles] = useState([])
   const [refacciones, setRefacciones] = useState([])
   const [datos, setDatos] = useState(datosIniciales)
@@ -23,6 +24,8 @@ export default function DetalleCompra({ compra, solicitar, onCerrar }) {
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [revision, setRevision] = useState(0)
+  const encabezado = useEnfocarPanel(`${compra.id_compra}-${apertura}`, !cargando)
+  const editor = useEnfocarPanel(idEdicion, idEdicion !== null && !cargando)
 
   useEffect(() => {
     let activo = true
@@ -164,7 +167,7 @@ export default function DetalleCompra({ compra, solicitar, onCerrar }) {
   return (
     <section aria-label={`Detalle de la compra ${compra.id_compra}`}>
       <header>
-        <h3>
+        <h3 ref={encabezado} tabIndex={-1} className="destino-panel">
           Refacciones de la compra #{compra.id_compra}
         </h3>
 
@@ -183,7 +186,7 @@ export default function DetalleCompra({ compra, solicitar, onCerrar }) {
 
       <form onSubmit={guardar}>
         <fieldset disabled={bloqueado || refacciones.length === 0}>
-          <legend>
+          <legend ref={editor} tabIndex={-1} className="destino-panel">
             {idEdicion === null ? 'Agregar refacción' : 'Editar detalle'}
           </legend>
 

@@ -187,9 +187,27 @@ button:disabled, button[type="submit"]:disabled, button.boton-primario:disabled 
 .alta-contextual { padding: clamp(12px, 2vw, 24px); margin-block: 20px; border: 1px solid var(--borde); border-radius: 10px; }
 .acciones-formulario { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 16px; }
 [hidden] { display: none !important; }
+.formulario-registro { margin-block: 22px; }
+.formulario-registro > form { margin-bottom: 0; }
+.destino-panel { scroll-margin-top: 1rem; }
+.destino-panel:focus { outline: 3px solid var(--primario); outline-offset: 5px; border-radius: 3px; }
 @media (max-width: 600px) {
   fieldset { grid-template-columns: minmax(0, 1fr); padding: 16px 12px; }
   .cliente-acciones, .recepcion-acciones, .acciones-formulario { align-items: stretch; }
   .cliente-acciones > button, .recepcion-acciones > button, .acciones-formulario > button { flex: 1 1 100%; }
   .compatibilidad-resumen { min-width: 0; }
 }
+
+.controles-listado { margin-block: 24px; min-width: 0; }
+.listado-herramientas { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+.listado-herramientas > p { flex: 1 1 190px; min-width: 0; margin: 0; }
+.listado-herramientas > p:first-child { flex: 2 1 280px; }
+.listado-herramientas small { display: block; margin-top: 6px; }
+.listado-paginas { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-block: 16px; }
+.listado-paginas > p { flex-basis: 100%; margin: 0; }
+@media (max-width: 600px) {
+  .listado-herramientas > p, .listado-herramientas > button { flex-basis: 100%; width: 100%; }
+}
+/* Mantener legibles las celdas; el desplazamiento horizontal pertenece a la tabla. */
+.tabla-listado th, .tabla-listado td { min-width: 140px; }
+.tabla-listado th:first-child, .tabla-listado td:first-child { min-width: 72px; }

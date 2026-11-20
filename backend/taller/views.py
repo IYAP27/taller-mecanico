@@ -504,12 +504,4 @@ class DetalleCompraViewSet(InventarioProtegidoMixin, viewsets.ModelViewSet):
 
         return queryset.filter(id_compra_id=id_compra)
 
-class CitaViewSet(viewsets.ModelViewSet):
-    queryset = (
-        Citas.objects
-        .select_related("id_vehiculo__id_cliente")
-        .order_by("-fecha", "horario", "id_cita")
-    )
-    serializer_class = CitaSerializer
-    authentication_classes = [SessionAuthentication]
-    permission_classes = [IsAuthenticated]
+from .citas import CitasViewSet as CitaViewSet  # Compatibilidad de importación; una sola implementación.
